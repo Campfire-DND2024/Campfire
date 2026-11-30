@@ -977,6 +977,26 @@ div.shoprow{cursor:default}
 .tgt[aria-pressed="true"]::before{background:var(--ember);border-color:var(--ember);box-shadow:inset 0 0 0 3px var(--surface)}
 .tgtfoot{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 
+/* the tour: everything else dims, the part being explained is lit and ringed like a Look here burst, and a bubble points at it */
+.tour{position:fixed;inset:0;z-index:300;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tour-spot{position:fixed;box-shadow:0 0 0 200vmax rgba(12,9,7,.66);transition:left .28s ease,top .28s ease,width .28s ease,height .28s ease,border-radius .28s ease;pointer-events:none}
+.tour-rings{position:fixed;pointer-events:none;transition:left .28s ease,top .28s ease,width .28s ease,height .28s ease}
+.tour-rings i{position:absolute;inset:0;border:3px solid #FFB35C;border-radius:inherit;opacity:0;animation:tourRing 2.1s cubic-bezier(.2,.7,.3,1) infinite}
+.tour-rings i.r2{animation-delay:.7s}.tour-rings i.r3{animation-delay:1.4s}
+@keyframes tourRing{0%{inset:-2px;opacity:.95;border-width:4px}100%{inset:-30px;opacity:0;border-width:1px}}
+.tour-spark{position:absolute;left:50%;top:50%;width:8px;height:12px;margin:-6px 0 0 -4px;background:#FFB35C;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);opacity:0;animation:tourSpark .9s ease-out .05s both}
+@keyframes tourSpark{0%{opacity:1;transform:rotate(var(--a)) translateY(calc(-1 * var(--r0, 30px))) scale(1.2)}100%{opacity:0;transform:rotate(var(--a)) translateY(calc(-1 * var(--r0, 30px) - 34px)) scale(.3)}}
+.tour-bub{position:fixed;background:var(--surface);color:var(--ink);border:1px solid #FFB35C;border-radius:16px;padding:14px 16px 12px;box-shadow:0 14px 34px rgba(0,0,0,.45);cursor:default;transition:left .28s ease,top .28s ease}
+.tour-bub h3{margin:0 0 4px;font:800 1.0625rem/1.25 var(--sans)}
+.tour-bub p{margin:0;font-size:.9375rem;line-height:1.45;color:var(--ink-2)}
+.tour-arrow{position:absolute;left:var(--ax,50%);width:14px;height:14px;margin-left:-7px;background:var(--surface);border:1px solid #FFB35C;transform:rotate(45deg)}
+.tour-bub[data-side="up"] .tour-arrow{top:-8px;border-right:0;border-bottom:0}
+.tour-bub[data-side="down"] .tour-arrow{bottom:-8px;border-left:0;border-top:0}
+.tour-bub[data-side="none"] .tour-arrow{display:none}
+.tour-foot{display:flex;align-items:center;gap:10px;margin-top:12px}
+.tour-n{font-size:.8125rem;font-weight:700;color:var(--ink-3);flex:1}
+.tour-end{background:none;border:0;padding:10px 6px;font:inherit;font-size:.875rem;font-weight:700;color:var(--ink-3);text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:44px}
+@media (prefers-reduced-motion: reduce){.tour-rings i{animation:none;opacity:.9;inset:-6px}.tour-rings i.r2,.tour-rings i.r3{display:none}.tour-spark{display:none}.tour-spot,.tour-rings,.tour-bub{transition:none}}
 
 </style>
 </head>
@@ -1726,6 +1746,7 @@ function closeSheet(rec) {
   const [r] = SHEETS.splice(i, 1);
   r.scrim.remove();
   if (r.opts.onClose) r.opts.onClose();
+  if (!SHEETS.length && typeof tourSoon === 'function' && TOUR_ON()) tourSoon();   // tips wait while a sheet is open
 }
 function closeAllSheets() { while (SHEETS.length) closeSheet(); }
 function refreshSheets() { for (const r of SHEETS) if (r.opts.live) { if (r.scrim.contains(document.activeElement) && isEditable(document.activeElement)) continue; fillSheet(r); } }
@@ -4801,8 +4822,9 @@ function workingsSection(c, d) {
 }
 
 /* ================= Change log: every version of Campfire, newest first ================= */
-const APP_VERSION = '6.25';
+const APP_VERSION = '6.26';
 const CHANGELOG = [
+  ['6.26', 'November 2026', ['A guided tour. The first time you open Campfire it asks if you’d like a quick tour; choose Skip the tour to go straight in, or Show me around. Short tips then point out what each part of the app does the first time you open each tab, for players and for the Game Master: the tab bar, dice, the menu, the character builder, your sheet, spells, items, journal, inbox, the party, fights, the bestiary, shops, maps, handouts and messages.', 'Each tip rings the part it is about with the same bursting circles as Look here on the map, dims the rest of the screen, and sits beside it with an arrow. Tap anywhere to move to the next tip. Skip tips stops them for good, and Show me around in the menu starts them again from the beginning at any time.']],
   ['6.25', 'November 2026', ['Whose turn it is, on the map: when a running encounter is bound to a map, the Game Master sees the acting token ringed in gold with Now above it (it pulses when the turn changes) and the next one with a dashed ring and Next. A bar across the top of the map shows the round, who’s acting and who’s next, with Next turn and Back, so you can run the fight without leaving the map. Tap the name to jump to their token.', 'Every target in the list: a roll card that asks who you’re attacking or damaging now lists everyone it could be. Players see every creature they can see, then their own side (other players and party members), so an area spell can catch an ally. The Game Master, rolling for a creature, sees the player characters, party members and the other creatures, with their AC and hit points, and damage to a creature or party member goes straight onto it, after resistances. Before, players saw at most 8 or 12 creatures and the Game Master only the player characters.', 'The target list is a short list that scrolls inside the roll card, grouped, rather than a wall of buttons filling the screen, for players and the Game Master.', 'Look here: a new map tool for everyone. Tap Look here, then tap the map: a short burst of ripples and sparks appears there on every screen looking at the map, the table display included, in the colour of your token (gold for the Game Master), with your name on it. It fades after about two seconds.']],
   ['6.24', 'November 2026', ['Shops for the Game Master: on Items, open Shops and tap New shop. Choose a general store, magic shop, blacksmith, fletcher, inn or tavern, and a high, mid, low or dismal budget. Campfire stocks the shelves from the 2024 equipment and magic items, prices everything and makes up the owner (a name, who they are and a quirk) and the name over the door. Reroll for a different shop, or New owner for a different owner with the same stock.', 'The budget decides how much is on the shelves, how dear things are (about a quarter over the book in a high-budget shop, a fifth under in a dismal one, with secondhand goods), the rarest magic item you can find (Very Rare at most in a high-budget magic shop, Common in a dismal one) and, at inns and taverns, which rooms and meals are on offer. Magic items are priced by rarity as in the 2024 Dungeon Master’s Guide; spell scrolls at twice their scribing cost. Inns and taverns get the 2024 prices for rooms, meals, ale and wine, house specials and brews, and something going on tonight.', 'Selling from a saved shop: tap anything, then Sell to… and choose who’s buying. The money comes out of their purse (with change) and the item goes in their pack. For rooms, meals and drink, Charge… takes the money from each player you choose. You can change prices and stock, add something to the party loot, Restock the shelves, and make a Price list handout to send to the players or show on the table display.', 'Corrected equipment prices that were wrong in the rules data: Alchemist’s Fire (50 GP), Basket (4 SP), Bedroll (1 GP), Blanket (5 SP), Caltrops (1 GP), Chest (5 GP), Traveler’s Clothes (2 GP), Component Pouch (25 GP), Parchment (1 SP), Dart (5 CP), Javelin (5 SP), Spear (1 GP), Longbow (50 GP), Hand Crossbow (75 GP) and Poisoner’s Kit (50 GP).']],
   ['6.23', 'November 2026', ['Random encounters: on Turns, tap Random encounter (or + Random in an encounter). Choose where (with the Creature index add-on on, any Monster Manual habitat), Low, Moderate or High, and the party’s size and level, which start from your characters. Campfire picks a lone creature, a group, or a leader with followers of the same kind inside the 2024 XP budget; reroll until you like it, then tap Make encounter and the party is already in it.', 'Creatures from the Creature index can go into encounters: tap Encounter on one, give it hit points, AC and initiative (Campfire suggests what’s typical for its challenge rating in the free rules), and its XP counts towards the difficulty and the XP award. The encounter’s + Creature list includes them too. Tap any creature’s AC in a fight to change it.', 'In-game date and time: on Camp, tap Date and time to start a Forgotten Realms calendar (the Calendar of Harptos, festival days and Shieldmeet included) or a simple day count. Everyone sees the date, the time of day and the day of the adventure on their Camp page and on the table display. The Game Master moves time on with +10 min, +1 hour, +8 hours and +1 day, calling a rest moves it on by an hour or eight, and Travel moves it on by days and hours at a slow, normal or fast pace with the distance covered. The last 20 changes are kept in the Date and time sheet.', 'Choose the table display’s map: in a map’s Share sheet, tick Show on the table display. The TV keeps showing that map while you work on others; untick it and the table display goes back to the live map you changed last.', 'Playing through a patchy connection: changes you make while offline are saved on your phone straight away and sync when the connection comes back, even if the app is closed in between. A note above the tabs says when you’re offline or when changes are waiting to sync, and you’re told when everything’s synced again. Before, changes made offline could be lost if the app was closed before it reconnected.', 'Species and classes from your books: add-ons can now carry whole species (with lineage or ancestry choices) and classes (hit die, saves, spell slots, features, subclasses and subclass spells). The format for making them from your books is in the DND App project.', 'Lighter: the claude.ai version no longer carries the add-ons inside the page; it fetches each one when you switch it on, which makes the page 12% smaller. The single-file version reads only the add-ons you switch on.']],
@@ -6485,6 +6507,7 @@ function renderShell() {
   if (CAP.local) app.append(h('div', { class: 'banner' }, IN_APP ? 'Saved on this device only.' : 'Test mode: saved in this browser only.'));
   app.append(h('main', { id: 'main' }), h('div', { class: 'footbar', id: 'footbar', hidden: true }), h('nav', { class: 'tabbar', id: 'tabbar', 'aria-label': 'Sections' }));
   renderTop(); renderMain(); renderTabbar();
+  tourSoon(700);   // the first time: offer the tour
 }
 function renderTop() {
   const sb = document.getElementById('sndbtn'); if (sb) sb.hidden = S.role !== 'gm';
@@ -6506,7 +6529,7 @@ function go(id) {
   if (S.tab === 'inbox' && id !== 'inbox') markPlayerChatRead(false);
   if (S.tab === 'messages' && id !== 'messages' && S.msgOpen) closeGMThread();
   S.tab = id; const m = $('main'); if (m) m.scrollTop = 0;
-  renderTop(); renderMain(); renderTabbar();
+  renderTop(); renderMain(); renderTabbar(); tourSoon();
 }
 /* a bar fixed just above the tab bar (used by character creation), so it never covers the page */
 function setFooter(node) { const f = $('#footbar'); if (!f) return; f.replaceChildren(node); f.hidden = false; }
@@ -6516,6 +6539,7 @@ function renderMain() {
   const fb = $('#footbar'); const fbWas = fb ? fb.firstChild : null;
   if (fb) { fb.textContent = ''; fb.hidden = true; }
   const res = t.render(main);
+  if (TOUR_ON()) tourSoon();   // a new screen inside a tab (an encounter, a map) may have tips of its own
   if (res === KEEP) { if (fb && fbWas && !fb.firstChild) { fb.append(fbWas); fb.hidden = false; } return; }
   const st = main.scrollTop;
   main.className = res && res.flush ? 'flush' : '';
@@ -6535,6 +6559,7 @@ function openMenu() {
       h('div', { class: 'mt2' }, h('button', { class: 'btn', style: { width: '100%' }, onclick: () => { closeSheet(rec); leave(); } }, CAP.local ? 'Switch role or player seat' : 'Switch role')),
       CAP.cloud ? h('div', { class: 'mt' }, h('button', { class: 'btn', style: { width: '100%' }, onclick: () => { closeSheet(rec); exitCampaign(); } }, 'Back to your fires')) : null,
       CAP.cloud ? h('div', { class: 'mt' }, h('button', { class: 'btn', style: { width: '100%' }, onclick: openAccount }, 'Account')) : null,
+      S.role ? h('div', { class: 'mt' }, h('button', { class: 'btn', style: { width: '100%' }, onclick: tourRestart }, icon('ping'), 'Show me around')) : null,
       S.role ? h('div', { class: 'mt' }, h('button', { class: 'btn', style: { width: '100%' }, onclick: () => { closeSheet(rec); openAddons(); } }, icon('plus'), 'Add-ons' + (addonsWanted().length ? ` (${addonsWanted().length} on)` : ''))) : null,
       addonOn('gear-rules') ? h('div', { class: 'mt' }, h('button', { class: 'btn', style: { width: '100%' }, onclick: () => { closeSheet(rec); openRulesRef(); } }, icon('journal'), 'Rules reference')) : null,
       S.role === 'gm' ? h('div', { class: 'mt' }, h('button', { class: 'btn', style: { width: '100%' }, onclick: () => { closeSheet(rec); openLibrary(); } }, 'Subclass library')) : null,
@@ -9176,6 +9201,7 @@ function openLiveMap(m) {
   closeLiveMap();
   const ov = h('div', { class: 'mapoverlay', role: 'dialog', 'aria-label': (m.name || 'Map') });
   const ed = MapEditor(Object.assign({}, m, { _id: m._id }), { player: true, onClose: closeLiveMap });
+  if (TOUR_ON()) tourSoon(700);
   ov.append(ed.root); document.body.append(ov);
   S.liveView = { ed, ov };
 }
@@ -12922,6 +12948,220 @@ function renderShops(root) {
   root.append(h('div', { class: 'list' }, list.map(s => h('button', { class: 'li', onclick: () => openShop(s.id) }, h('div', { class: 'mono-tile' }, icon(s.type === 'inn' || s.type === 'tavern' ? 'camp' : 'items')),
     h('div', { class: 'grow', style: { minWidth: 0 } }, h('div', { class: 't' }, s.name), h('div', { class: 's' }, `${shopKind(s)}, kept by ${s.owner.n}`)), h('div', { class: 'end small muted' }, `${s.stock.length} line${s.stock.length === 1 ? '' : 's'}`)))));
   return root;
+}
+
+/* ================= The tour: short tips that point at each part of the app =================
+   The first time someone enters a campaign, Campfire asks whether they'd like a tour. If they do, each tab shows a few
+   tips the first time it's opened: the part it's about is lit up with rings like a Look here burst on the map, and a
+   bubble points at it. Tap anywhere for the next tip. Skip tips turns them off; the menu's Show me around turns them back on.
+   Kept on this device: localStorage cf-tour { mode: 'on'|'off', seen: { 'player:sheet': 1, ... } } */
+const TOUR = { run: null, t: null };
+function tourState() { let s = null; try { s = JSON.parse(localStorage.getItem('cf-tour') || 'null'); } catch (e) { } return s && typeof s === 'object' ? Object.assign({ seen: {} }, s) : { mode: null, seen: {} }; }
+const TOUR_ON = () => tourState().mode === 'on';
+function tourSave(s) { try { localStorage.setItem('cf-tour', JSON.stringify(s)); } catch (e) { } }
+
+/* the tips: el finds the part on screen (missing parts are skipped), then a title and a line or two */
+const $q = sel => () => document.querySelector(sel);
+const byText = (sel, text) => () => [...document.querySelectorAll(sel)].find(b => b.textContent.trim().startsWith(text)) || null;
+const TOUR_STEPS = {
+  'player:intro': [
+    { el: $q('#tabbar'), t: 'Your tabs', d: 'Camp is your party around the fire. Sheet is your character, then Spells, Items, your Journal, and the Inbox for messages, handouts and maps from the Game Master.' },
+    { el: $q('.dicebtn'), t: 'Dice', d: 'Roll any dice here. Everyone sees your rolls on the Camp tab as they happen.' },
+    { el: $q('button[aria-label="Menu"]'), t: 'The menu', d: 'Colours, text size, add-ons, the table display and your account. Show me around brings these tips back.' },
+  ],
+  'gm:intro': [
+    { el: $q('#tabbar'), t: 'Your tabs', d: 'Camp is the party around the fire. Turns runs encounters, then the Bestiary, Items (and shops), Maps, Handouts, and Messages with each player.' },
+    { el: $q('.dicebtn'), t: 'Dice', d: 'Roll any dice. Rolls for creatures can be aimed at a target in a fight.' },
+    { el: $q('#sndbtn'), t: 'Soundboard', d: 'Music and sound effects. You can play them on the players’ phones too.' },
+    { el: $q('button[aria-label="Menu"]'), t: 'The menu', d: 'Colours, text size, add-ons, the table display for a TV, and your account. Show me around brings these tips back.' },
+  ],
+  'player:builder': [
+    { el: $q('main .wiz'), t: 'Make your character', d: 'Five short steps: origin (name, species and background), class, ability scores, skills, then a last look. Tap Next at the bottom to move on.' },
+    { el: $q('main .wiz button[aria-label="Random name"]'), t: 'Need a name?', d: 'Tap the dice for a name that suits your species.' },
+  ],
+  'player:sheet': [
+    { el: $q('main .hpcard'), t: 'Hit points', d: 'Tap − and + for damage and healing. Press and hold the number to type it exactly. Temporary hit points go underneath.' },
+    { el: $q('main .tiles3'), t: 'Armour Class, Speed and Initiative', d: 'Tap Initiative to roll it when a fight starts.' },
+    { el: $q('main .abil'), t: 'Ability checks', d: 'Tap an ability to roll a check. Press and hold any number on the sheet to type its exact value, handy for copying a paper character.' },
+    { el: byText('main .chips .chip', 'Add a condition'), t: 'Conditions', d: 'Poisoned, Prone, Frightened and the rest. They stay here, with what they do, until you remove them.' },
+    { el: $q('main .subtabs'), t: 'The rest of your sheet', d: 'Actions to attack and use your features, Skills, Effects on you, and Features from your class, species and background.' },
+    { el: $q('main .xpbar'), t: 'Experience', d: 'Your progress to the next level. Level up from the button under your name when you get there.' },
+  ],
+  'player:camp': [
+    { el: $q('main .camp'), t: 'Around the fire', d: 'Everyone in your party. Tap someone to see how they’re doing.' },
+    { el: $q('main .clockcard'), t: 'The date in the world', d: 'The Game Master keeps the date and time. Rests and travel move it on.' },
+    { el: $q('main .nowcard'), t: 'What’s happening now', d: 'A fight, whose turn it is, or a map the Game Master has shared. Open map to see it live.' },
+    { el: $q('main .selcard'), t: 'Your card', d: 'Open your sheet, or roll initiative when a fight starts.' },
+    { el: byText('main .btn', 'Party loot'), t: 'Party loot', d: 'Treasure the party has found. Claim what you want and it goes in your pack.' },
+    { el: byText('main h2.sec', 'Around the fire'), t: 'Everyone’s rolls', d: 'Every roll the party makes shows up here as it happens.' },
+  ],
+  'player:spells': [
+    { el: $q('main .vitals'), t: 'Spellcasting', d: 'Your spell save DC and spell attack bonus. Tap Spell attack to roll one.' },
+    { el: $q('main .slots'), t: 'Spell slots', d: 'Tap a pip when you use a slot. They come back when you rest, or with Restore all.' },
+    { el: byText('main h2.sec .btn', 'Add'), t: 'Your spells', d: 'Add spells from the 2024 rules and your add-ons. Tap the circle beside one to prepare it, and tap a spell to read it and cast it.' },
+  ],
+  'player:items': [
+    { el: $q('main .arr'), t: 'Coins', d: 'Platinum, gold, electrum, silver and copper. Tap a number to change it.' },
+    { el: $q('main .kitcta'), t: 'Starting equipment', d: 'One tap adds the equipment for your class and background.' },
+    { el: byText('main h2.sec .btn', 'Add'), t: 'Your pack', d: 'Add weapons, armour, gear and magic items. Tap an item to equip it, attune to it or use it.' },
+    { el: $q('main .panel'), t: 'Carrying', d: 'How much you’re carrying against your capacity (Strength × 15 lb).' },
+  ],
+  'player:journal': [
+    { el: byText('main .btn', 'New entry'), t: 'Your journal', d: 'Notes for each session: names, clues and plans. Only you can read them.' },
+    { el: $q('main .seg'), t: 'Key points', d: 'Select text in an entry and tap the highlighter. Every highlight collects in Key points.' },
+  ],
+  'player:inbox': [
+    { el: $q('main .seg'), t: 'Your inbox', d: 'Messages with the Game Master, handouts they’ve sent you, and maps they’ve shared.' },
+    { el: $q('main .composer'), t: 'Message the Game Master', d: 'Only the Game Master can read these. Ask a question or plan something secret.' },
+  ],
+  'player:livemap': [
+    { el: $q('.mapoverlay .maptools'), t: 'The live map', d: 'You see what the Game Master shares, as they change it. Pinch or drag to look around, and drag your token to move it.' },
+    { el: byText('.mapoverlay .maptools > button', 'Look here'), t: 'Look here', d: 'Tap Look here, then tap the map. Rings like these burst there on everyone’s screen, in your token’s colour.' },
+    { el: byText('.mapoverlay .maptools > button', 'Ruler'), t: 'Ruler', d: 'Drag to measure. Everyone sees your ruler while you hold it.' },
+    { el: byText('.mapoverlay .maptools > button', 'Area'), t: 'Areas', d: 'Place a spell’s area (a sphere, cone, line or cube) to see who it catches.' },
+  ],
+  'gm:party': [
+    { el: $q('main .camp'), t: 'Your party', d: 'Everyone in the campaign around the fire. Tap a character to see their card underneath.' },
+    { el: $q('main .selcard'), t: 'A character’s card', d: 'Open their sheet, change their hit points, message them, give them an item, or mark them away from the table.' },
+    { el: $q('main .tablerow'), t: 'At the table', d: 'Award experience, call for a roll, call a rest, the in-game date and time, party loot, campaign notes and a session recap.' },
+    { el: $q('main .clockcard'), t: 'The date and time', d: 'Move time on by hand. Rests and travel move it on too.' },
+    { el: byText('main h2.sec', 'Around the fire'), t: 'Everyone’s rolls', d: 'Every roll your players make shows up here as it happens.' },
+  ],
+  'gm:combat': [
+    { el: byText('main .btn', 'New encounter'), t: 'Encounters', d: 'Build a fight: add the party and creatures, roll initiative, then run it turn by turn.' },
+    { el: byText('main .btn', 'Random encounter'), t: 'Random encounters', d: 'Campfire picks creatures from a habitat that fit the party’s level and the difficulty you choose.' },
+  ],
+  'gm:encounter': [
+    { el: byText('main .chip', '+ Party'), t: 'Add the party', d: 'Adds the characters at the table.' },
+    { el: byText('main .chip', '+ Creature'), t: 'Add creatures', d: 'From the bestiary, your homebrew or the creature index. + Random adds a random group.' },
+    { el: () => byText('main .btn', 'Start combat')() || byText('main .btn', 'Next turn')(), t: 'Run the fight', d: 'Roll initiative, then Start combat. Next turn moves through the order, with whose turn it is shown to everyone.' },
+    { el: $q('main .enc-head .maplink'), t: 'The map', d: 'Bind a map to the encounter: tokens show health, and the map shows whose turn it is.' },
+  ],
+  'gm:bestiary': [
+    { el: $q('main .seg'), t: 'Creatures and spells', d: 'Everything in the 2024 free rules, plus your add-ons.' },
+    { el: $q('main .search'), t: 'Search', d: 'Find a creature by name.' },
+    { el: $q('main .chips.hscroll'), t: 'Challenge rating', d: 'Filter by challenge rating, and by creature type underneath.' },
+    { el: byText('main .btn', 'Homebrew'), t: 'Homebrew', d: 'Write your own creatures. They work in encounters like any other.' },
+    { el: $q('main .list .li'), t: 'Stat blocks', d: 'Tap a creature for its stat block, to add it to an encounter, or to add your notes and art.' },
+  ],
+  'gm:items': [
+    { el: $q('main .seg'), t: 'Items', d: 'What each character is carrying, every item in the rules, the items you’ve made, and your shops.' },
+    { el: byText('main .btn', 'Party loot'), t: 'Party loot', d: 'Put treasure here for the players to share out.' },
+    { el: byText('main .seg button', 'Shops'), t: 'Shops', d: 'Roll up a general store, magic shop, blacksmith, fletcher, inn or tavern, with an owner and prices, and sell to the players.' },
+  ],
+  'gm:maps': [
+    { el: byText('main .btn', 'New map'), t: 'Maps', d: 'Make a battle map, a world map or a town map, or a map from a picture.' },
+    { el: $q('main .list'), t: 'Your maps', d: 'Tap a map to open it. Share it live and players see every change as you make it.' },
+  ],
+  'gm:map': [
+    { el: $q('main .maptools'), t: 'Map tools', d: 'Select and move, measure, fill, draw, walls, rooms, labels, tokens and fog. Scroll the bar for them all.' },
+    { el: byText('main .maptools > button', 'Look here'), t: 'Look here', d: 'Tap Look here, then tap the map. Rings like these burst there on every screen looking at the map, the table display included.' },
+    { el: byText('main .maptools > button', 'Ruler'), t: 'Ruler', d: 'Drag to measure. Players see your ruler while you hold it.' },
+    { el: $q('main button[aria-label="Share with players"]'), t: 'Share it', d: 'Make the map live for players, and choose it for the table display.' },
+    { el: $q('main .mapturn'), t: 'Whose turn', d: 'In a fight, the acting token is ringed in gold. Next turn moves on without leaving the map.' },
+  ],
+  'gm:handouts': [
+    { el: byText('main .btn', 'New handout'), t: 'Handouts', d: 'Letters, notes, clues and pictures. Send them to players or show them on the table display.' },
+    { el: byText('main .btn', 'Adventure packs'), t: 'Adventure packs', d: 'Ready-made handouts and maps to start from.' },
+  ],
+  'gm:messages': [
+    { el: $q('main .list'), t: 'Messages', d: 'A private conversation with each player. Unread ones show a badge on the tab.' },
+  ],
+};
+/* which tips fit what's on screen now */
+function tourKey() {
+  if (!S.role) return null;
+  if (S.liveView && document.querySelector('.mapoverlay .maptools')) return 'player:livemap';
+  const r = S.role, t = S.tab;
+  if (r === 'player' && t === 'sheet') return document.querySelector('main .wiz') ? 'player:builder' : document.querySelector('main .sheetroot') ? 'player:sheet' : null;
+  if (r === 'gm' && t === 'maps') return S.mapEd ? 'gm:map' : 'gm:maps';
+  if (r === 'gm' && t === 'combat') return document.querySelector('main .enc-head') ? 'gm:encounter' : 'gm:combat';
+  return r + ':' + t;
+}
+/* look for tips to show a moment after the screen changes */
+function tourSoon(ms) { clearTimeout(TOUR.t); TOUR.t = setTimeout(tourKick, ms || 450); }
+function tourKick() {
+  if (TOUR.run || !S.role || (typeof TV !== 'undefined' && TV) || SHEETS.length) return;
+  const st = tourState();
+  if (!st.mode) { tourAsk(); return; }
+  if (st.mode !== 'on') return;
+  const keys = [S.role + ':intro', tourKey()].filter(k => k && TOUR_STEPS[k] && !st.seen[k]);
+  if (!keys.length) return;
+  tourRun(keys.flatMap(k => TOUR_STEPS[k]), keys);
+}
+/* the first time: take the tour, or skip it */
+function tourAsk() {
+  const st = tourState(); st.mode = 'asked'; tourSave(st);
+  openSheet('Welcome to Campfire', rec => {
+    add(rec.foot, [h('button', { class: 'btn', onclick: () => { const s = tourState(); s.mode = 'off'; tourSave(s); closeSheet(rec); toast('No tour. Show me around in the menu starts it any time.', 3200); } }, 'Skip the tour'),
+      h('button', { class: 'btn primary', onclick: () => { const s = tourState(); s.mode = 'on'; tourSave(s); closeSheet(rec); tourSoon(350); } }, 'Show me around')]);
+    return h('div', null,
+      h('p', { style: { marginTop: 0 } }, 'Would you like a quick tour? Short tips point out what each part of the app does, the first time you open each tab.'),
+      h('p', { class: 'small muted' }, 'Tap anywhere to move to the next tip. You can stop them at any point, and start them again from the menu.'));
+  }, { onClose: () => { const s = tourState(); if (s.mode === 'asked') { s.mode = 'off'; tourSave(s); } } });
+}
+/* from the menu: start again, from the beginning */
+function tourRestart() { const s = tourState(); s.mode = 'on'; s.seen = {}; tourSave(s); closeAllSheets(); tourSoon(350); }
+function tourEnd(all) {
+  const r = TOUR.run; if (!r) return;
+  const s = tourState(); r.keys.forEach(k => { s.seen[k] = 1; }); if (all) s.mode = 'off'; tourSave(s);
+  r.root.remove(); clearInterval(r.tick); window.removeEventListener('resize', r.place); window.removeEventListener('keydown', r.key, true); TOUR.run = null;
+  if (r.back && document.contains(r.back)) try { r.back.focus({ preventScroll: true }); } catch (e) { }
+  if (all) toast('Tips off. Show me around in the menu brings them back.', 3200);
+  else tourSoon(600);   // something else may be waiting (the map's tips after the Maps tab's, say)
+}
+function tourRun(steps, keys) {
+  const root = h('div', { class: 'tour' }), spot = h('div', { class: 'tour-spot' }), rings = h('div', { class: 'tour-rings', 'aria-hidden': 'true' });
+  const titleEl = h('h3', { id: 'tour-t' }), textEl = h('p', { id: 'tour-d' }), count = h('span', { class: 'tour-n' });
+  const nextBtn = h('button', { class: 'btn primary sm', onclick: ev => { ev.stopPropagation(); next(); } }, 'Next');
+  const bub = h('div', { class: 'tour-bub', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'tour-t', 'aria-describedby': 'tour-d' },
+    h('i', { class: 'tour-arrow', 'aria-hidden': 'true' }), titleEl, textEl,
+    h('div', { class: 'tour-foot' }, count, h('button', { class: 'tour-end', onclick: ev => { ev.stopPropagation(); tourEnd(true); } }, 'Skip tips'), nextBtn));
+  root.append(spot, rings, bub);
+  root.addEventListener('click', () => next());
+  let i = -1, el = null;
+  const r = TOUR.run = { root, keys, back: document.activeElement };
+  function next() {
+    for (i++; i < steps.length; i++) {
+      const e = steps[i].el(); if (!e) continue;
+      const b = e.getBoundingClientRect(); if (!b.width || !b.height) continue;
+      el = e; break;
+    }
+    if (i >= steps.length) { tourEnd(false); return; }
+    try { el.scrollIntoView({ block: 'center', inline: 'nearest' }); } catch (x) { }
+    const st = steps[i], left = steps.slice(i + 1).filter(s => s.el()).length, total = i + 1 + left;
+    titleEl.textContent = st.t; textEl.textContent = st.d;
+    count.textContent = total > 1 ? `${steps.slice(0, i + 1).filter(s => s.el()).length} of ${total}` : '';
+    nextBtn.textContent = left ? 'Next' : 'Done';
+    /* the burst: rings that keep spreading, and a handful of sparks each time a tip appears (like Look here) */
+    rings.textContent = ''; rings.append(h('i', { class: 'r1' }), h('i', { class: 'r2' }), h('i', { class: 'r3' }));
+    for (let k = 0; k < 8; k++) { const sp = h('b', { class: 'tour-spark' }); sp.style.setProperty('--a', (k * 45 + 22) + 'deg'); rings.append(sp); }
+    requestAnimationFrame(place);
+    try { nextBtn.focus({ preventScroll: true }); } catch (x) { }
+  }
+  function place() {
+    if (!el || !document.contains(el)) { el = steps[i] && steps[i].el(); if (!el) return; }   // the screen redrew underneath: find the part again
+    const b = el.getBoundingClientRect(), pad = 6, W = innerWidth, H = innerHeight;
+    const x0 = Math.max(4, b.left - pad), y0 = Math.max(4, b.top - pad), x1 = Math.min(W - 4, b.right + pad), y1 = Math.min(H - 4, b.bottom + pad), w = x1 - x0, hh = y1 - y0;
+    const round = w < 90 && hh < 90 ? Math.max(w, hh) / 2 : 16;
+    Object.assign(spot.style, { left: x0 + 'px', top: y0 + 'px', width: w + 'px', height: hh + 'px', borderRadius: round + 'px' });
+    Object.assign(rings.style, { left: x0 + 'px', top: y0 + 'px', width: w + 'px', height: hh + 'px', borderRadius: round + 'px' });
+    rings.style.setProperty('--r0', Math.hypot(w, hh) / 2 + 'px');
+    /* the bubble goes below the part if there's room, otherwise above; for very tall parts, over their lower edge */
+    const bw = Math.min(330, W - 24); bub.style.width = bw + 'px';
+    const bh = bub.offsetHeight, cx = (x0 + x1) / 2, below = H - y1 - 16 >= bh, above = y0 - 16 >= bh;
+    let top, side;
+    if (below && (y0 + hh / 2 < H / 2 || !above)) { top = y1 + 14; side = 'up'; } else if (above) { top = y0 - 14 - bh; side = 'down'; } else { top = Math.max(12, H - bh - 96); side = 'none'; }
+    const left = clamp(cx - bw / 2, 12, W - bw - 12);
+    Object.assign(bub.style, { left: left + 'px', top: clamp(top, 8, H - bh - 8) + 'px' });
+    bub.dataset.side = side; bub.style.setProperty('--ax', clamp(cx - left, 22, bw - 22) + 'px');
+  }
+  r.place = () => requestAnimationFrame(place);
+  r.key = ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); tourEnd(false); } else if (ev.key === 'ArrowRight') { ev.preventDefault(); next(); } };
+  window.addEventListener('resize', r.place); window.addEventListener('keydown', r.key, true);
+  r.tick = setInterval(place, 700);   // keep up if the page moves or redraws while a tip is showing
+  document.body.append(root);
+  next();
 }
 
 boot();
