@@ -706,17 +706,36 @@ body:has(.scrim) .toast{bottom:calc(env(safe-area-inset-bottom,0px) + 96px)}
 .lootgold .big{font:800 2.125rem/1.05 var(--sans);font-variant-numeric:lining-nums tabular-nums}
 .lootgold .big span{font-size:1.0625rem;color:var(--ink-3);font-weight:700}
 .concprompt .t{font-weight:800;font-size:1.0625rem}
-/* desktop: use the width */
+/* desktop: fill the monitor. Below 1000px the app keeps its phone layout. */
 @media (min-width:1000px){
-  #app{max-width:1180px}
-  main{padding-left:28px;padding-right:28px}
-  .top{padding-left:28px;padding-right:28px}
-  .tabbar{max-width:720px;width:100%;margin:0 auto 12px;border-radius:20px;box-shadow:0 0 0 1px var(--line),var(--shadow)}
-  main .sheetroot,main .encroot{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:0 32px;align-items:start}
+  :root{--gut:clamp(28px,2.6vw,64px);--colgap:clamp(24px,2.2vw,48px)}
+  #app{max-width:none}
+  main{padding-left:var(--gut);padding-right:var(--gut)}
+  .top{padding-left:var(--gut);padding-right:var(--gut)}
+  .tabbar{max-width:760px;width:100%;margin:0 auto 12px;border-radius:20px;box-shadow:0 0 0 1px var(--line),var(--shadow)}
+  /* lists flow into as many columns as fit; feeds and journals stay in reading order */
+  main .list:not(.feed):not(.jlist):not(.skills){display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));align-content:start}
+  main .skills{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  /* sheet and encounter: a fixed left column, the rest beside it */
+  main .sheetroot,main .encroot{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:0 var(--colgap);align-items:start}
   main .sheetroot .subtabs{margin-top:0}
   main .encroot .enc-r h2.sec{margin-top:4px}
-  main > div > .list,main .skills{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  /* camp: the fire and the chosen character on the left, the party and the roll feed beside it */
+  main .dcols{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:0 var(--colgap);align-items:start}
+  main .dcol-b{min-width:0}
+  main .dcol-b .dsec:first-child > h2.sec:first-child{margin-top:4px}
   .camp{max-width:520px;margin-left:auto;margin-right:auto}
+  /* short controls don't need the whole width */
+  main > div > .seg,main .arr,main .vitals{max-width:880px}
+  main p{max-width:80ch}
+  main .empty{max-width:640px;margin-left:auto;margin-right:auto}
+}
+@media (min-width:1500px){
+  main .dcol-b{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:0 var(--colgap);align-items:start}
+  main .dcol-b .dsec > h2.sec:first-child{margin-top:4px}
+  main .sheetroot,main .encroot{grid-template-columns:minmax(0,460px) minmax(0,1fr)}
+  main .actcols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 var(--colgap);align-items:start}
+  main .act-b > :first-child,main .act-b > :first-child > .row:first-child{margin-top:0!important}
 }
 
 /* ===== colour palettes (6.2): chosen in the menu. Light ones also carry data-theme="light". Values come from the Campfire design file. ===== */
@@ -997,6 +1016,22 @@ div.shoprow{cursor:default}
 .tour-n{font-size:.8125rem;font-weight:700;color:var(--ink-3);flex:1}
 .tour-end{background:none;border:0;padding:10px 6px;font:inherit;font-size:.875rem;font-weight:700;color:var(--ink-3);text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:44px}
 @media (prefers-reduced-motion: reduce){.tour-rings i{animation:none;opacity:.9;inset:-6px}.tour-rings i.r2,.tour-rings i.r3{display:none}.tour-spark{display:none}.tour-spot,.tour-rings,.tour-bub{transition:none}}
+.atk.unset{border-style:dashed}
+.atk.unset .btn{flex:0 0 auto}
+.needbase{background:color-mix(in srgb,var(--ember) 10%,transparent);border-radius:12px;padding:8px 10px}
+/* saving throws on damage cards */
+.saverow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
+.saverow .in.savek{width:auto;min-width:0;flex:0 1 170px;height:34px;padding:0 8px;font-size:14px}
+.saverow .savelab{display:inline-flex;align-items:center;gap:4px}
+.saverow .in.savedc{width:58px;height:34px;padding:0 6px;font-size:14px;text-align:center}
+.savel{margin-top:2px;font-weight:700}
+.savel.ok{color:var(--sage)}
+.savel.bad{color:var(--red)}
+.savel.wait{color:var(--amber)}
+.chip.saveroll{margin-top:4px;min-height:30px;font-size:13px}
+.savewait{margin-bottom:14px}
+.chip.savesum{gap:6px;min-height:30px;font-size:13px}
+.chip.savesum svg{width:14px;height:14px;opacity:.7}
 
 </style>
 </head>
@@ -1165,6 +1200,16 @@ const pxRem = v => typeof v === 'string' ? v.replace(/(\d+(?:\.\d+)?)px/g, (m, n
 function remFonts(st) {
   if (st.fontSize == null && st.font == null) return st;
   const o = Object.assign({}, st); if (o.fontSize != null) o.fontSize = pxRem(o.fontSize); if (o.font != null) o.font = pxRem(o.font); return o;
+}
+/* Desktop columns: split a screen at its section headings. Everything before the first heading is the main column; the
+   sections after it sit in a second column, side by side on very wide screens. On a phone the wrappers are plain blocks. */
+function deskCols(root) {
+  const groups = [[]];
+  [...root.children].forEach(k => { if (k.matches('h2.sec') && groups[groups.length - 1].length) groups.push([]); groups[groups.length - 1].push(k); });
+  if (groups.length < 2) return root;
+  root.classList.add('dcols');
+  root.replaceChildren(h('div', { class: 'dcol-a' }, groups[0]), h('div', { class: 'dcol-b' }, groups.slice(1).map(g => h('div', { class: 'dsec' }, g))));
+  return root;
 }
 function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
@@ -1379,12 +1424,31 @@ const DEVICE = {
 };
 let DB = null;
 const SUBS = [];
+/* A live listener that hits an error stops for good, so it starts again after a pause: losing one used to leave a phone
+   quietly showing old data for the rest of the session. Being refused (removed from the campaign) is final. */
+let SNAP_IN = 0;
 function sub(ref, next) {
-  let u = () => { };
-  try {
-    u = ref.onSnapshot(next, e => { console.warn('subscription ended', ref.path, e); if (e && e.code === 'revoked') toast('Your access to this campaign changed. Reload to continue.'); });
-  } catch (e) { console.warn(e); }
-  SUBS.push(u); return u;
+  let u = null, dead = false, tries = 0, t = null;
+  const start = () => {
+    try {
+      u = ref.onSnapshot(s => { tries = 0; SNAP_IN++; try { next(s); } finally { SNAP_IN--; } }, e => {
+        console.warn('subscription ended', ref.path, e);
+        const c = e && e.code;
+        if (c === 'revoked') toast('Your access to this campaign changed. Reload to continue.');
+        if (dead || c === 'revoked' || c === 'invalid_argument') return;
+        if (c === 'quota_exceeded') quotaNote();
+        t = setTimeout(() => { if (!dead) start(); }, Math.min(60000, 3000 * 2 ** tries++));
+      });
+    } catch (e) { console.warn(e); }
+  };
+  start();
+  const off = () => { dead = true; clearTimeout(t); try { if (u) u(); } catch (e) { } };
+  SUBS.push(off); return off;
+}
+let quotaAt = 0;
+function quotaNote() {
+  if (Date.now() - quotaAt < 120000) return; quotaAt = Date.now();
+  toast(DB && DB.direct ? 'Firebase’s daily free limit for this project has been reached, so changes can’t sync until it resets (midnight, US Pacific time). The project owner can check usage in the Firebase console.' : 'Campaign storage is full. Delete old maps, messages or handouts to free space.', 7000);
 }
 function unsubAll() { while (SUBS.length) { try { SUBS.pop()(); } catch (e) { } } }
 const docsOf = snap => snap.docs.filter(d => d.exists).map(d => Object.assign({ _id: d.id }, d.data()));
@@ -1393,7 +1457,7 @@ const WQ = new Map();
 function dbErr(e) {
   console.warn('db error', e);
   const c = e && e.code;
-  if (c === 'quota_exceeded') toast('Campaign storage is full. Delete old maps, messages or handouts to free space.', 4200);
+  if (c === 'quota_exceeded') quotaNote();
   else if (c === 'invalid_argument') toast('That change wasn’t saved. You may not have permission, or it’s too large.', 4200);
   else if (c === 'resource_exhausted') toast('Saving too quickly. Your last change will be retried shortly.');
   else if (c !== 'revoked') toast('Couldn’t save that change. Check your connection.');
@@ -1401,8 +1465,24 @@ function dbErr(e) {
 /* Firestore (the online campaigns) keeps its own ordered queue of writes, saved on the phone and shown here at once, so writes
    go straight to it. Holding them back until the server answered would keep them only in memory while offline, where they'd be
    lost if the app closed before the connection came back. Other stores use the queue below. */
+/* A burst of changes to one document (tapping hit points down five times, dragging a token) becomes one write: the first
+   goes at once, the rest wait up to WGAP and go together. Each write costs a read on every phone listening, and Firestore
+   allows about one write a second to a document, so bursts slowed everything behind them. */
+const WB = new Map(), WGAP = 400;
+const mergeOp = (a, op) => op.mode === 'set' ? op : { mode: a.mode, data: deepMerge(a.data, op.data) };
+function sendDirect(path, op) { const ref = DB.doc(path); trackWrite(op.mode === 'set' ? ref.set(op.data) : ref.update(op.data)); }
+function flushPath(path) { const b = WB.get(path); if (!b || !b.pend) return; clearTimeout(b.t); const op = b.pend; b.pend = null; b.last = Date.now(); if (DB && DB.direct) sendDirect(path, op); }
+function flushWrites() { [...WB.keys()].forEach(flushPath); }
+window.addEventListener('pagehide', flushWrites);
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushWrites(); });
 function writeDoc(path, data, mode = 'set') {
-  if (DB && DB.direct) { const ref = DB.doc(path), d = clone(data); trackWrite(mode === 'set' ? ref.set(d) : ref.update(d)); return; }
+  if (DB && DB.direct) {
+    const op = { mode, data: clone(data) }, now = Date.now();
+    let b = WB.get(path); if (!b) { b = { last: 0, pend: null, t: null }; WB.set(path, b); }
+    if (b.pend) { b.pend = mergeOp(b.pend, op); return; }
+    if (now - b.last >= WGAP) { b.last = now; sendDirect(path, op); return; }
+    b.pend = op; b.t = setTimeout(() => flushPath(path), WGAP - (now - b.last)); return;
+  }
   let q = WQ.get(path);
   if (!q) { q = { busy: false, pend: null }; WQ.set(path, q); }
   const op = { mode, data: clone(data) };
@@ -1432,7 +1512,7 @@ async function runWrite(path, q, op) {
   q.busy = false;
   if (q.pend) { const n = q.pend; q.pend = null; runWrite(path, q, n); }
 }
-async function delDoc(path) { if (DB && DB.direct) { trackWrite(DB.doc(path).delete()); return; } try { await DB.doc(path).delete(); } catch (e) { dbErr(e); } }
+async function delDoc(path) { if (DB && DB.direct) { const b = WB.get(path); if (b) { clearTimeout(b.t); b.pend = null; b.last = Date.now(); } trackWrite(DB.doc(path).delete()); return; } try { await DB.doc(path).delete(); } catch (e) { dbErr(e); } }
 /* ---------- the connection: a quiet note while offline or while changes are waiting for the server ---------- */
 const SYNC = { n: 0, since: 0, off: false, t: null, el: null };
 function trackWrite(pr) {
@@ -2181,14 +2261,44 @@ const diceTail = l => (l || []).map(x => /^[+-]/.test(x) ? x : '+' + x).join('')
 function d20X(bonus, dice, o, cls) { return dice && dice.length ? rollBtn(sgn(bonus) + ' ' + diceTail(dice), '1d20' + (bonus >= 0 ? '+' : '') + bonus + diceTail(dice), o, cls) : d20Btn(bonus, o, cls); }
 const EQ_BY_NAME = Object.fromEntries(SRD.eq.map(e => [e.n.toLowerCase(), e]));
 /* weapons and armour: SRD gear directly, or a book magic item built on a specific base weapon or armour (e.g. a Greatsword) */
+/* the weapons a magic weapon can be, from the first line of its description: "Weapon (Dagger)", "Weapon (Maul or Warhammer)",
+   "Weapon (Any Sword)". One choice is used as it is; with several, the player picks which (the item's base) */
+const MIW = {};
+function miWeaponOpts(m) {
+  if (!m || !/weapon/i.test(m.k || '')) return null;
+  if (m.i in MIW) return MIW[m.i];
+  const t = ((/^\s*Weapon \(([^)]+)\)/i.exec(m.d || '') || [])[1] || m.base || '').trim(), low = t.toLowerCase();
+  const W = SRD.eq.filter(e => e.dmg), byName = x => SRD.eq.find(e => e.dmg && e.n.toLowerCase() === x.trim().toLowerCase());
+  let o = [];
+  if (!t || (/ammunition/.test(low) && !/weapon/.test(low))) o = [];
+  else if (/\bany\b/.test(low)) {
+    if (/sword/.test(low)) o = W.filter(e => /sword|scimitar|rapier/i.test(e.n) && (!/slashing/.test(low) || /slashing/i.test(e.dt)));
+    else if (/axe/.test(low)) o = W.filter(e => /axe/i.test(e.n));
+    else if (/melee/.test(low)) o = W.filter(e => (e.wk || '')[1] === 'm');
+    else if (/ranged/.test(low)) o = W.filter(e => (e.wk || '')[1] === 'r');
+    else o = W;
+  } else o = t.split(/,\s*(?:or\s+)?|\s+or\s+/i).map(byName).filter(Boolean);
+  return (MIW[m.i] = o.length ? o : null);
+}
 function itemEq(i) {
   if (!i) return null;
   if (i.base && EQ_BY[i.base]) return EQ_BY[i.base];
   if (!i.ref) return null;
   if (i.ref.startsWith('eq:')) return EQ_BY[i.ref.slice(3)];
-  if (i.ref.startsWith('mi:')) { const m = MI_BY[i.ref.slice(3)]; const b = m && m.base ? m.base.toLowerCase() : ''; return b ? (EQ_BY_NAME[b] || EQ_BY_NAME[b + ' armor'] || null) : null; }
+  if (i.ref.startsWith('mi:')) {
+    const m = MI_BY[i.ref.slice(3)]; const b = m && m.base ? m.base.toLowerCase() : '';
+    const e = b ? (EQ_BY_NAME[b] || EQ_BY_NAME[b + ' armor'] || null) : null; if (e) return e;
+    const o = miWeaponOpts(m); return o && o.length === 1 ? o[0] : null;
+  }
   return null;
 }
+function pickMiBase(i, items, save) {
+  const o = miNeedsBase(i) || miWeaponOpts(MI_BY[(i.ref || '').slice(3)]) || []; if (!o.length) return;
+  openSheet(`Which weapon is your ${i.n}?`, rec => h('div', { class: 'list' }, o.map(e => h('button', { class: 'li', onclick: () => { save(items.map(x => x.id === i.id ? Object.assign({}, x, { base: e.i }) : x)); closeSheet(rec); toast(`${i.n} is a ${e.n.toLowerCase()}. ${i.eq ? 'Its attack is on your sheet.' : 'Equip it to attack with it.'}`, 2600); } },
+    h('div', { class: 'grow' }, h('div', { class: 't' }, e.n), h('div', { class: 's' }, [`${e.dmg} ${e.dt}`, (e.pr || []).join(', ')].filter(Boolean).join(', ')))))));
+}
+/* a magic weapon that could be one of several weapons and hasn't been told which: no attack until it is */
+const miNeedsBase = i => { if (!i || !i.ref || !i.ref.startsWith('mi:') || itemEq(i)) return null; const o = miWeaponOpts(MI_BY[i.ref.slice(3)]); return o && o.length > 1 ? o : null; };
 function autoAC(c, m, fxa, im) {
   let armor = null, shield = 0;
   (c.items || []).forEach(i => { if (!i.eq) return; const e = itemEq(i); if (!e || !e.arm) return; if (e.ak === 'shield') shield = 2 + itemBonus(i); else armor = { e, b: itemBonus(i) }; });
@@ -2382,11 +2492,14 @@ function sheetView(c, o = {}) {
     if (k === 'actions') {
       if (!o.ro) { const er = econRow(c, o.set); if (er) s.append(er); if (myTurnNow()) { repeatsOf(c).forEach(x => { const r = repeatRow(x); if (r) s.append(r); }); s.append(h('div', { class: 'row', style: { margin: '8px 0 12px' } }, endTurnBtn('primary grow'))); } readiedCards(c).forEach(x => s.append(x)); }
       const atks = attacksOf(c, d);
-      if (!atks.length && !d.sa) s.append(h('p', { class: 'muted small' }, o.ro ? 'No weapons equipped.' : 'Equip a weapon on the Items tab to see its attack here.'));
+      const unset = (c.items || []).filter(i => i.eq && miNeedsBase(i));
+      if (!atks.length && !d.sa && !unset.length) s.append(h('p', { class: 'muted small' }, o.ro ? 'No weapons equipped.' : 'Equip a weapon on the Items tab to see its attack here.'));
       atks.forEach(a => s.append(h('div', { class: 'atk' + (a.set ? ' set' : ''), onlong: o.ro ? null : () => editAttack(c, o, a) }, h('div', { class: 't' }, a.n, h('div', { class: 'tiny muted' }, [atkDmgText(a), a.note].filter(Boolean).join(', '))),
         d20X(a.hit, d.im && d.im.atkDie, { label: a.n + ': attack', who: W, kind: 'atk', snd: a.ranged ? 'ranged' : 'melee' }, 'big'),
         atkDamageBtn(a, W, 'Damage', false, 'big'),
         a.v ? atkDamageBtn(a, W, 'Two hands', true, 'big') : null)));
+      unset.forEach(i => s.append(h('div', { class: 'atk unset' }, h('div', { class: 't' }, i.n, h('div', { class: 'tiny muted' }, 'Which weapon is it? Choose to attack with it.')),
+        o.ro ? null : h('button', { class: 'btn sm', onclick: () => pickMiBase(i, (S.char.items || []), its => setChar({ items: its })) }, 'Choose weapon'))));
       if (d.sa) s.append(h('div', { class: 'atk' + (d.isSet('satk') ? ' set' : ''), onlong: o.ro ? null : () => editValue({ title: 'Spell attack bonus', value: d.satk, calc: d.satkCalc, signed: true, isSet: d.isSet('satk'), min: -10, max: 30, onSave: v => setOv(c, o, 'satk', v === d.satkCalc ? null : v), onReset: () => setOv(c, o, 'satk', null) }) }, h('div', { class: 't' }, 'Spell attack', h('div', { class: 'tiny muted' }, `${ABN[d.sa]}, save DC ${d.sdc}`)), d20X(d.satk, d.im && d.im.atkDie, { label: 'Spell attack', who: W, kind: 'atk', snd: 'spell' }, 'big')));
       s.append(h('div', { class: 'minis' },
         h('button', { class: 'mini' + (d.isSet('hd') || d.isSet('hdTotal') ? ' set' : ''), type: 'button', onclick: o.ro ? null : () => spendHitDie(c, d, o), onlong: o.ro ? null : () => editHitDice(c, o, d) }, d.multi && Object.keys(d.hdPools).length > 1 && !d.isSet('hd') ? 'Hit dice ' + Object.keys(d.hdPools).map(Number).sort((a, b) => b - a).map(s => 'd' + s).join('+') : `Hit dice d${d.hd}`, h('b', null, `${Math.max(0, d.hdTotal - (c.hdUsed || 0))}/${d.hdTotal}`)),
@@ -2447,7 +2560,11 @@ function sheetView(c, o = {}) {
         if (imx.notes.length) s.append(h('p', { class: 'small', style: { margin: 0 } }, 'From items: ' + imx.notes.join('; ')));
       }
     }
-    if (k === 'actions') { const wp = wildPanel(c, o); if (wp) s.append(wp); s.append(limitedUsesPanel(c, d, o)); }
+    if (k === 'actions') {   // two columns on a wide screen: attacks and rests, then limited uses
+      const ua = h('div', { class: 'act-a' }, [...s.childNodes]), ub = h('div', { class: 'act-b' });
+      const wp = wildPanel(c, o); if (wp) ub.append(wp); ub.append(limitedUsesPanel(c, d, o));
+      s.className = 'actcols'; s.append(ua, ub);
+    }
     if (k === 'effects') s.append(effectsSection(c, d, o));
     return s;
   }
@@ -4822,8 +4939,14 @@ function workingsSection(c, d) {
 }
 
 /* ================= Change log: every version of Campfire, newest first ================= */
-const APP_VERSION = '6.26';
+const APP_VERSION = '6.28';
 const CHANGELOG = [
+  ['6.28', 'December 2026', [
+    'Saving throws on damage. When a spell’s damage asks who it hits, it now offers the spell’s saving throw: the ability, your spell save DC, and half damage on a success. Each target is asked to roll: players get a prompt on their phone (tap Not now and Camp keeps a reminder), and the Game Master rolls for creatures from the damage card, one at a time or all at once. The card fills in full or half damage from each result, Evasion included, and applies it once the saves are in. The GM can still choose Full, Half or None for anyone. A breath weapon or other damage can add a save with + Saving throw.',
+    'Magic weapons. Equipping a Flame Tongue, a Weapon +1, a Dagger of Venom or any other magic weapon now puts its attack on your sheet, magic bonus included. If it could be one of several weapons, you’re asked which when you add it, and the sheet and its item card ask too until you choose. A magic weapon whose weapon isn’t in the rules (a Boomerang +1) takes an attack bonus and damage on its item card.',
+    'Smoother syncing at the table. Quick taps on the same thing (hit points, a monster’s health) go as one update instead of many. Moving a token on a live map sends just the tokens, not the whole map again. The turn order is only sent when something players see has changed, and screens redraw once for a batch of updates. A live connection that drops now reconnects by itself, and if Firebase’s free daily limit is reached the app says so. Everyone needs 6.28 to see tokens on a live map shared from 6.28.',
+    'Fixed: saving the Edit character sheet could undo damage, conditions or spell slots the GM changed while it was open.']],
+  ['6.27', 'December 2026', ['On a computer, Campfire now fills the whole width of the monitor instead of a narrow strip down the middle. Lists such as the bestiary, spells, items, maps and handouts spread into as many columns as fit.', 'Camp puts the fire and the chosen character on the left, with the party and the rolls around the fire beside it (side by side on a big screen). On a wide screen the sheet’s Actions tab shows attacks and rests next to limited uses. Phones and tablets keep their current layout.']],
   ['6.26', 'November 2026', ['A guided tour. The first time you open Campfire it asks if you’d like a quick tour; choose Skip the tour to go straight in, or Show me around. Short tips then point out what each part of the app does the first time you open each tab, for players and for the Game Master: the tab bar, dice, the menu, the character builder, your sheet, spells, items, journal, inbox, the party, fights, the bestiary, shops, maps, handouts and messages.', 'Each tip rings the part it is about with the same bursting circles as Look here on the map, dims the rest of the screen, and sits beside it with an arrow. Tap anywhere to move to the next tip. Skip tips stops them for good, and Show me around in the menu starts them again from the beginning at any time.']],
   ['6.25', 'November 2026', ['Whose turn it is, on the map: when a running encounter is bound to a map, the Game Master sees the acting token ringed in gold with Now above it (it pulses when the turn changes) and the next one with a dashed ring and Next. A bar across the top of the map shows the round, who’s acting and who’s next, with Next turn and Back, so you can run the fight without leaving the map. Tap the name to jump to their token.', 'Every target in the list: a roll card that asks who you’re attacking or damaging now lists everyone it could be. Players see every creature they can see, then their own side (other players and party members), so an area spell can catch an ally. The Game Master, rolling for a creature, sees the player characters, party members and the other creatures, with their AC and hit points, and damage to a creature or party member goes straight onto it, after resistances. Before, players saw at most 8 or 12 creatures and the Game Master only the player characters.', 'The target list is a short list that scrolls inside the roll card, grouped, rather than a wall of buttons filling the screen, for players and the Game Master.', 'Look here: a new map tool for everyone. Tap Look here, then tap the map: a short burst of ripples and sparks appears there on every screen looking at the map, the table display included, in the colour of your token (gold for the Game Master), with your name on it. It fades after about two seconds.']],
   ['6.24', 'November 2026', ['Shops for the Game Master: on Items, open Shops and tap New shop. Choose a general store, magic shop, blacksmith, fletcher, inn or tavern, and a high, mid, low or dismal budget. Campfire stocks the shelves from the 2024 equipment and magic items, prices everything and makes up the owner (a name, who they are and a quirk) and the name over the door. Reroll for a different shop, or New owner for a different owner with the same stock.', 'The budget decides how much is on the shelves, how dear things are (about a quarter over the book in a high-budget shop, a fifth under in a dismal one, with secondhand goods), the rarest magic item you can find (Very Rare at most in a high-budget magic shop, Common in a dismal one) and, at inns and taverns, which rooms and meals are on offer. Magic items are priced by rarity as in the 2024 Dungeon Master’s Guide; spell scrolls at twice their scribing cost. Inns and taverns get the 2024 prices for rooms, meals, ale and wine, house specials and brews, and something going on tonight.', 'Selling from a saved shop: tap anything, then Sell to… and choose who’s buying. The money comes out of their purse (with change) and the item goes in their pack. For rooms, meals and drink, Charge… takes the money from each player you choose. You can change prices and stock, add something to the party loot, Restock the shelves, and make a Price list handout to send to the players or show on the table display.', 'Corrected equipment prices that were wrong in the rules data: Alchemist’s Fire (50 GP), Basket (4 SP), Bedroll (1 GP), Blanket (5 SP), Caltrops (1 GP), Chest (5 GP), Traveler’s Clothes (2 GP), Component Pouch (25 GP), Parchment (1 SP), Dart (5 CP), Javelin (5 SP), Spear (1 GP), Longbow (50 GP), Hand Crossbow (75 GP) and Poisoner’s Kit (50 GP).']],
@@ -6355,8 +6478,12 @@ const S = {
 };
 const KEEP = Symbol('keep');
 let renderQueued = false, renderDeferred = false;
+let snapT = null;
 function refresh() {
   try { if (typeof syncCustomSpells === 'function') syncCustomSpells(); } catch (e) { }
+  /* updates from other phones often land a few at a time (a hit changes the fight, the turn order and a character): one redraw for the lot */
+  if (SNAP_IN) { if (!snapT && !renderQueued) snapT = setTimeout(() => { snapT = null; refresh(); }, 90); return; }
+  if (snapT) { clearTimeout(snapT); snapT = null; }
   if (renderQueued) return; renderQueued = true;
   requestAnimationFrame(() => {
     renderQueued = false;
@@ -6926,7 +7053,7 @@ const mixedToggle = (c, re) => h('label', { class: 'pick mt' }, h('input', { typ
   h('span', { class: 'grow' }, 'Parents of two different species', h('div', { class: 'small muted' }, 'A half-elf, half-orc or any other mix')));
 function openCharEdit() {
   openSheet('Edit character', rec => {
-    const st = rec.state; if (!st.d) { st.d = clone(S.char); st.d.mc = (st.d.mc || []).filter(x => x && x.cls); st.plvl = classesOf(st.d)[0].lvl; }
+    const st = rec.state; if (!st.d) { st.o = clone(S.char); st.d = clone(S.char); st.d.mc = (st.d.mc || []).filter(x => x && x.cls); st.plvl = classesOf(st.d)[0].lvl; }
     const d = st.d; const fr = () => fillSheet(rec);
     const sel = (val, opts, onch, ph) => h('select', { class: 'in', onchange: e => { onch(e.target.value); fr(); } }, ph !== false ? h('option', { value: '' }, ph || 'None') : null, opts.map(([v, l]) => h('option', { value: v, selected: v === val ? true : null }, l)));
     const txt = (label, key, ph) => [h('label', { class: 'f' }, label), h('input', { class: 'in', value: d[key] || '', placeholder: ph || '', oninput: e => { d[key] = e.target.value; } })];
@@ -6934,10 +7061,19 @@ function openCharEdit() {
     const k = CLS_BY[d.cls]; const sp = SPC_BY[d.species];
     add(rec.foot, [h('button', { class: 'btn', onclick: () => closeSheet(rec) }, 'Cancel'), h('button', {
       class: 'btn primary', onclick: () => {
-        d.hp.cur = Math.min(d.hp.cur, d.hp.max); d.subclass = (d.subclass || '').trim();
+        d.subclass = (d.subclass || '').trim();
         d.mc = (d.mc || []).filter(x => x && x.cls).map(x => Object.assign({}, x, { lvl: clamp(+x.lvl || 1, 1, 19), sub: (x.sub || '').trim() }));
         d.level = clamp(st.plvl + d.mc.reduce((a, x) => a + x.lvl, 0), 1, 20);
-        S.char = d; writeDoc('characters/' + ME.id, Object.assign({}, d, { upd: Date.now() })); closeSheet(rec); refresh(); toast('Character saved');
+        /* save only what was changed here, on top of the character as it is now: damage, conditions or spell slots the GM
+           changed while this was open stay as they are */
+        const o = st.o || {}, patch = {};
+        new Set(Object.keys(o).concat(Object.keys(d))).forEach(k => { if (k !== 'hp' && k !== 'upd' && JSON.stringify(o[k]) !== JSON.stringify(d[k])) patch[k] = d[k] === undefined ? null : d[k]; });
+        const oh = o.hp || {}, hp = Object.assign({}, S.char.hp); let hpCh = false;
+        ['max', 'cur', 'tmp'].forEach(x => { if (d.hp[x] !== oh[x]) { hp[x] = d.hp[x]; hpCh = true; } });
+        if (hpCh || (+hp.cur || 0) > (+hp.max || 0)) { hp.cur = Math.min(+hp.cur || 0, +hp.max || 0); patch.hp = hp; }
+        closeSheet(rec);
+        if (Object.keys(patch).length) setChar(patch);
+        toast('Character saved');
       }
     }, 'Save changes')]);
     const skRow = ([n, a]) => { const v = (d.skills || {})[n] || 0; return h('button', { class: 'li', style: { minHeight: '44px' }, onclick: () => { d.skills = Object.assign({}, d.skills); const nv = (v + 1) % 3; if (nv) d.skills[n] = nv; else delete d.skills[n]; fr(); } }, h('span', { class: 'pd' + (v === 2 ? ' x2' : v ? ' on' : '') }), h('span', { class: 'grow' }, n), h('span', { class: 'small muted' }, v === 2 ? 'Expertise' : v ? 'Proficient' : '')); };
@@ -7100,7 +7236,7 @@ function renderPItems() {
       const ride = rideInfo(i); const canEq = (e && (e.dmg || e.arm)) || mi || i.atk != null || (ride && ride.mount);
       return h('div', { class: 'li', role: 'button', tabindex: 0, onclick: () => openItem(i.id) },
         canEq ? h('button', { class: 'prep' + (i.eq ? ' on' : ''), 'aria-label': ride ? (i.eq ? 'With you' : 'Left behind') : i.eq ? 'Unequip' : 'Equip', onclick: ev => { ev.stopPropagation(); setChar({ items: items.map(x => x.id === i.id ? Object.assign({}, x, { eq: !x.eq }) : x) }); } }, i.eq ? icon('check') : null) : h('span', { class: 'prep', style: { borderStyle: 'dashed', opacity: .4 } }),
-        h('div', { class: 'grow' }, h('div', { class: 't' }, i.n + (i.bonus ? ` ${sgn(+i.bonus)}` : ''), i.att ? h('span', { class: 'tag' }, 'Attuned') : null), h('div', { class: 's' }, ride ? ride.line + (ride.mount ? (i.eq ? ', with you' : ', left behind') : '') : [e ? (e.dmg ? `${e.dmg} ${e.dt}` : e.arm ? `AC ${e.arm[0]}${e.ak === 'shield' ? ' bonus' : ''}` : e.k) : mi ? `${mi.ra} ${mi.k}` : 'Custom', itemUsesLine(i), i.note].filter(Boolean).join(', '))),
+        h('div', { class: 'grow' }, h('div', { class: 't' }, i.n + (i.bonus ? ` ${sgn(+i.bonus)}` : ''), i.att ? h('span', { class: 'tag' }, 'Attuned') : null), miNeedsBase(i) ? h('div', { class: 's', style: { color: 'var(--ember)' } }, 'Tap to choose which weapon it is') : null, h('div', { class: 's' }, ride ? ride.line + (ride.mount ? (i.eq ? ', with you' : ', left behind') : '') : [e ? (e.dmg ? `${e.dmg} ${e.dt}` : e.arm ? `AC ${e.arm[0]}${e.ak === 'shield' ? ' bonus' : ''}` : e.k) : mi ? `${mi.ra} ${mi.k}` : 'Custom', itemUsesLine(i), i.note].filter(Boolean).join(', '))),
         h('span', { class: 'end small muted' }, i.q > 1 ? '×' + i.q : ''));
     })));
   });
@@ -7128,7 +7264,7 @@ function openAddItem() {
   openSheet('Add an item', rec => {
     const st = rec.state; if (!st.sec) { st.sec = 'weapons'; st.q = ''; st.ra = 'all'; }
     const listEl = h('div', { class: 'list' }); const cnt = h('span', { class: 'small muted' });
-    const addIt = it => { setChar({ items: (S.char.items || []).concat([Object.assign({ id: nid(), q: 1, eq: false }, it)]) }); toast(it.n + ' added', 1400); };
+    const addIt = it => { const ni = Object.assign({ id: nid(), q: 1, eq: false }, it); setChar({ items: (S.char.items || []).concat([ni]) }); toast(it.n + ' added', 1400); if (miNeedsBase(ni)) setTimeout(() => pickMiBase(ni, S.char.items || [], its => setChar({ items: its })), 80); };
     const draw = () => {
       listEl.textContent = ''; const q = st.q.toLowerCase();
       const all = itemSection(st.sec).filter(r => (!q || r.n.toLowerCase().includes(q)) && (st.sec !== 'magic' || st.ra === 'all' || r.ra === st.ra));
@@ -7190,10 +7326,14 @@ function openItem(id) {
       const n = (S.char.items || []).filter(x => x.att && x.id !== i.id).length;
       if (ev.target.checked && n >= 3) { ev.target.checked = false; toast('You can be attuned to at most three items. End attunement to one first.', 3600); return; }
       upd({ att: ev.target.checked }); fillSheet(rec); } }), h('span', { class: 'grow' }, 'Attuned')));
+    const wo = mi ? miWeaponOpts(mi) : null;
+    if (wo && wo.length > 1) body.append(h('div', { class: 'row mt' + (i.base ? '' : ' needbase') }, h('b', { class: 'grow' }, 'Which weapon is it?'),
+      h('select', { class: 'in', style: { flex: '0 0 200px' }, 'aria-label': 'Which weapon is it?', onchange: ev => { upd({ base: ev.target.value || null }); fillSheet(rec); } }, h('option', { value: '' }, 'Choose…'), wo.map(e => h('option', { value: e.i, selected: i.base === e.i }, e.n)))));
     const parts = itemInfoParts(i, S.char.name); parts.top.forEach(x => body.append(x));
     if (e && e.dmg) body.append(h('div', { class: 'row mt' }, h('b', { class: 'grow' }, 'Attacks with'), h('div', { class: 'seg', style: { flex: '0 0 240px' } }, [['', 'Auto'], ['str', 'Str'], ['dex', 'Dex'], ['sa', 'Spell']].map(([k, l]) => h('button', { 'aria-pressed': (i.wab || '') === k ? 'true' : 'false', onclick: () => { upd({ wab: k || null }); fillSheet(rec); } }, l)))));
     if (e && (e.dmg || e.arm)) body.append(h('div', { class: 'row mt' }, h('b', { class: 'grow' }, 'Magic bonus'), h('div', { class: 'seg', style: { flex: '0 0 220px' } }, [0, 1, 2, 3].map(b => h('button', { 'aria-pressed': itemBonus(i) === b ? 'true' : 'false', onclick: () => { upd({ bonus: b }); fillSheet(rec); } }, b ? '+' + b : 'None')))));
-    if (!e && !mi && !isSpellbook(i) && !['wondrous', 'ring', 'potion', 'scroll'].includes(i.kind)) body.append(h('div', { class: 'row nowrap' }, h('div', { class: 'grow' }, h('label', { class: 'f' }, 'Attack bonus'), h('input', { class: 'in num', type: 'number', value: i.atk == null ? '' : i.atk, onchange: ev => upd({ atk: ev.target.value === '' ? null : +ev.target.value }) })), h('div', { class: 'grow' }, h('label', { class: 'f' }, 'Damage'), h('input', { class: 'in', value: i.dmg || '', onchange: ev => upd({ dmg: ev.target.value }) }))));
+    const miOwnAtk = mi && /weapon/i.test(mi.k || '') && !miWeaponOpts(mi) && !/ammunition/i.test(mi.n);   // a magic weapon whose weapon isn't in the rules: enter its attack by hand
+    if (!e && (!mi || miOwnAtk) && !isSpellbook(i) && !['wondrous', 'ring', 'potion', 'scroll'].includes(i.kind)) body.append(h('div', { class: 'row nowrap' }, h('div', { class: 'grow' }, h('label', { class: 'f' }, 'Attack bonus'), h('input', { class: 'in num', type: 'number', value: i.atk == null ? '' : i.atk, onchange: ev => upd({ atk: ev.target.value === '' ? null : +ev.target.value }) })), h('div', { class: 'grow' }, h('label', { class: 'f' }, 'Damage'), h('input', { class: 'in', value: i.dmg || '', onchange: ev => upd({ dmg: ev.target.value }) }))));
     const usesBox = itemUsesPanel(i, upd, rec, S.char.name); if (usesBox) body.append(usesBox);
     if (isSpellbook(i)) body.append(spellbookPanel(i, upd, rec));
     if (!ride) body.append(itemFxPanel(i, upd, rec));
@@ -7412,7 +7552,7 @@ function renderPCamp() {
   root.append(h('h2', { class: 'sec' }, 'Around the fire'));
   if (!feed.length) root.append(h('p', { class: 'muted small' }, 'Rolls from everyone in the party show up here.'));
   else root.append(h('ol', { class: 'list feed', style: { listStyle: 'none', margin: 0, padding: 0 } }, feed.slice(0, 25).map(x => h('li', { class: 'li' }, h('span', { class: 'monogram', style: { width: '32px', height: '32px', fontSize: '14px' } }, initials(x.c)), h('div', { class: 'grow' }, h('div', { class: 't', style: { fontSize: '14.5px' } }, x.uid === ME.id ? 'You' : x.c), h('div', { class: 's' }, `${x.l}, ${x.e}${x.a ? (x.a > 0 ? ', advantage' : ', disadvantage') : ''}`), h('div', { class: 'tiny muted' }, rollTime(x.at))), h('div', { class: 'tot', style: { color: x.d === 20 ? 'var(--ember)' : x.d === 1 ? 'var(--faint)' : '' } }, String(x.t))))));
-  return root;
+  return deskCols(root);
 }
 
 /* ---------- initiative prompt from the GM ---------- */
@@ -7633,7 +7773,7 @@ function renderGParty() {
   root.append(h('h2', { class: 'sec' }, 'Around the fire'));
   if (!feed.length) root.append(h('p', { class: 'muted small' }, 'Every roll your players make shows up here as it happens.'));
   else root.append(h('ol', { class: 'list feed', style: { listStyle: 'none', margin: 0, padding: 0 } }, feed.slice(0, 25).map(x => h('li', { class: 'li' }, h('span', { class: 'monogram', style: { width: '32px', height: '32px', fontSize: '14px' } }, initials(x.c || 'P')), h('div', { class: 'grow' }, h('div', { class: 't', style: { fontSize: '14.5px' } }, x.c || 'Player'), h('div', { class: 's' }, `${x.l}, ${x.e}${x.a ? (x.a > 0 ? ', advantage' : ', disadvantage') : ''}`), h('div', { class: 'tiny muted' }, rollTime(x.at))), h('div', { class: 'tot', style: { color: x.d === 20 ? 'var(--ember)' : x.d === 1 ? 'var(--faint)' : '' } }, String(x.t))))));
-  return root;
+  return deskCols(root);
 }
 
 /* ---------- bestiary ---------- */
@@ -7871,7 +8011,7 @@ function saveEnc(e) {
   if (i >= 0) S.encs[i] = e; else S.encs.push(e);
   const data = Object.assign({}, e); delete data._id;
   writeDoc(encPath(e._id), data);
-  publishTurn(e);
+  publishTurn(e, true);   // only when what players see changed: a creature's hidden numbers don't need a write to every phone
   refresh();
   if (S.mapEd && S.mapEd.draw) try { S.mapEd.draw(); } catch (er) { }
   if (died.length) removeDeadTokens(e, died);
@@ -8438,7 +8578,7 @@ async function editMapTokens(mid, fn) {
   try {
     const sn = await DB.doc(dataPath(mid)).get(); const d = sn.exists ? sn.data() : null; if (!d) return [];
     const before = d.tokens || [], after = fn(before); if (after === before) return [];
-    writeDoc(dataPath(mid), { tokens: after }, 'update'); if (meta.live) writeDoc('livedata/' + mid, { tokens: after }, 'update');
+    writeDoc(dataPath(mid), { tokens: after }, 'update'); if (meta.live) writeLive(mid, Object.assign({}, d, { tokens: after }), ['tokens']);
     meta.upd = Date.now(); writeDoc(metaPath(mid), { upd: meta.upd }, 'update'); return [mid];
   } catch (er) { return []; }
 }
@@ -8466,6 +8606,15 @@ function openTokCreature(t) {
 const tokR = t => CS * tokZ(t) * (tokSz(t) === 'sm' ? 0.34 : 0.42);
 const MAP_TOOLS = [['pan', 'Select', 'pan'], ['look', 'Look here', 'ping'], ['ruler', 'Ruler', 'ruler'], ['aoe', 'Area', 'aoe'], ['paint', 'Fill', 'paint'], ['pen', 'Pen', 'pen'], ['line', 'Wall', 'line'], ['rect', 'Room', 'rect'], ['erase', 'Erase', 'erase'], ['text', 'Label', 'text'], ['token', 'Add token', 'token'], ['fog', 'Fog', 'fog']];
 const metaPath = id => 'gm/meta/maps/' + id, dataPath = id => 'gm/meta/mapdata/' + id;
+/* a live map is two documents: the map itself, and the parts that move in play (tokens and areas), so moving a token
+   sends players a few hundred bytes instead of the whole map again */
+const liveTokPath = id => 'livedata/' + id + '~t', LIVE_MOVING = ['tokens', 'aoes'];
+function writeLive(id, data, keys) {   // keys: what changed (all of it when left out); each document is written whole
+  const base = {}, mov = {}; Object.keys(data).forEach(k => { (LIVE_MOVING.includes(k) ? mov : base)[k] = data[k]; });
+  if (!keys || keys.some(k => !LIVE_MOVING.includes(k))) writeDoc('livedata/' + id, base);
+  if (!keys || keys.some(k => LIVE_MOVING.includes(k))) writeDoc(liveTokPath(id), mov);
+}
+function dropLive(id) { delDoc('live/' + id); delDoc('livedata/' + id); delDoc(liveTokPath(id)); }
 /* Maps are shared with players straight from the Maps section; they never appear in the Handouts library. */
 const mapShareId = id => 'map-' + id;
 function mapSentText(m) {
@@ -8478,7 +8627,7 @@ function mapSentText(m) {
 async function deleteMap(m) {
   if (!(await confirmSheet('Delete map?', `“${m.name || 'This map'}” will be deleted for good${mapSentText(m) ? ', and taken back from the players who have it' : ''}.`))) return false;
   sentDests(m.sent).forEach(d => withdrawHandout(mapShareId(m._id), d));
-  if (m.live) { delDoc('live/' + m._id); delDoc('livedata/' + m._id); dropImg(m.liveBg); }
+  if (m.live) { dropLive(m._id); dropImg(m.liveBg); }
   if (tableMapId() === m._id) writeDoc('campaign/table', { map: null, at: Date.now() }, 'update');
   await delDoc(dataPath(m._id)); await delDoc(metaPath(m._id));
   dropImg(m.bg); dropImg(m.shareImg);
@@ -8588,9 +8737,16 @@ function MapEditor(meta0, opts = {}) {
     if (!ed.dirty) return;
     const json = JSON.stringify(ed.data);
     if (json.length > 250000) { toast('This map is at its size limit. Erase some freehand lines to keep saving.', 4200); return; }
-    ed.dirty = false; ed.lastJson = json; writeDoc(dataPath(ed.id), ed.data);
-    if (ed.meta.live) writeDoc('livedata/' + ed.id, ed.data);
-    ed.meta.upd = Date.now(); writeDoc(metaPath(ed.id), { upd: ed.meta.upd }, 'update');
+    ed.dirty = false; ed.lastJson = json;
+    /* write only the parts that changed: moving a token sends the tokens, not every painted square and line */
+    const was = ed.savedF, now = {}; Object.keys(ed.data).forEach(k => { now[k] = JSON.stringify(ed.data[k]); });
+    const ch = Object.keys(now).filter(k => !was || now[k] !== was[k]), whole = !was || Object.keys(was).some(k => !(k in now));
+    ed.savedF = now; if (!ch.length && !whole) return;
+    /* lists can be sent on their own; a changed grid of squares goes whole, as a merge would keep squares that were erased */
+    const part = whole || ch.some(k => !Array.isArray(ed.data[k])) ? null : Object.fromEntries(ch.map(k => [k, ed.data[k]]));
+    writeDoc(dataPath(ed.id), part || ed.data, part ? 'update' : 'set');
+    if (ed.meta.live) writeLive(ed.id, ed.data, whole ? null : ch);
+    ed.meta.upd = Date.now(); if (Date.now() - (ed.metaAt || 0) > 30000) { ed.metaAt = Date.now(); writeDoc(metaPath(ed.id), { upd: ed.meta.upd }, 'update'); }
   }, 500);
   function changed() { if (PLAYER) { draw(); return; } ed.dirty = true; save(); draw(); }
   ed.flush = () => { if (ed.dirty) save.flush(); };
@@ -8846,14 +9002,20 @@ function MapEditor(meta0, opts = {}) {
   }
   loadBg();
   // data
-  const takeData = d => { ed.data = { cells: d.cells || {}, strokes: d.strokes || [], labels: d.labels || [], tokens: d.tokens || [], aoes: d.aoes || [], ter: d.ter || {}, stamps: d.stamps || [] }; if (d.fog) ed.data.fog = d.fog; ed.tcDirty = true; };
-  ed.unsubs.push(DB.doc(PLAYER ? 'livedata/' + ed.id : dataPath(ed.id)).onSnapshot(s => {
-    const d = s.exists ? s.data() : null;
+  const takeData = d => { ed.data = { cells: d.cells || {}, strokes: d.strokes || [], labels: d.labels || [], tokens: d.tokens || [], aoes: d.aoes || [], ter: d.ter || {}, stamps: d.stamps || [] }; if (d.fog) ed.data.fog = d.fog; ed.tcDirty = true;
+    if (!PLAYER) { ed.savedF = {}; Object.keys(ed.data).forEach(k => { ed.savedF[k] = JSON.stringify(ed.data[k]); }); } };
+  const gotData = d => {
     if (!ed.loaded) { if (d) takeData(clone(d)); ed.loaded = true; if (PLAYER) drawTools(); draw(); return; }
     if (!d || ed.dirty || (ed.cur && ed.cur.type !== 'pan' && ed.cur.type !== 'ruler')) return;
     const json = JSON.stringify(d); if (json === JSON.stringify(ed.data)) return;
     takeData(clone(d)); draw();
-  }, () => { ed.loaded = true; if (!PLAYER) toast('Couldn’t load this map.'); }));
+  };
+  if (PLAYER) {   // the map, and its tokens and areas; a map shared by an older version has its tokens in the map itself
+    const lp = { base: undefined, mov: undefined };
+    const both = () => { if (lp.base === undefined || lp.mov === undefined) return; gotData(lp.base ? Object.assign({}, lp.base, lp.mov || {}) : null); };
+    ed.unsubs.push(DB.doc('livedata/' + ed.id).onSnapshot(s => { lp.base = s.exists ? s.data() : null; both(); }, () => { ed.loaded = true; }));
+    ed.unsubs.push(DB.doc(liveTokPath(ed.id)).onSnapshot(s => { lp.mov = s.exists ? s.data() : null; both(); }, () => { lp.mov = null; both(); }));
+  } else ed.unsubs.push(DB.doc(dataPath(ed.id)).onSnapshot(s => gotData(s.exists ? s.data() : null), () => { ed.loaded = true; toast('Couldn’t load this map.'); }));
   ed.unsubs.push(DB.collection('ptok').onSnapshot(s => { const o = {}, pa = {}, pr = {}; s.docs.forEach(d => { if (d.exists) { const v = d.data() || {}; o[d.id] = clone(v.pos || {}); const l = (v.aoe || {})[ed.id]; if (l && l.length) pa[d.id] = clone(l); const r = (v.ruler || {})[ed.id]; if (r && Array.isArray(r.pts) && Array.isArray(r.b)) pr[d.id] = clone(r); } }); ed.pt = o; ed.pa = pa; ed.pr = pr; takePings(s.docs.filter(d => d.exists).map(d => [d.id, d.data()])); if (!(ed.cur && ed.cur.type === 'token')) draw(); }, () => { }));
   if (PLAYER) ed.unsubs.push(DB.doc('live/' + ed.id).onSnapshot(s => {
     if (!s.exists) { toast('The GM has stopped showing this map.'); opts.onClose && opts.onClose(); return; }
@@ -9144,8 +9306,8 @@ function MapEditor(meta0, opts = {}) {
   }
   async function setLive(on) {
     ed.meta.live = !!on;
-    if (on) { ed.flush(); writeDoc('livedata/' + ed.id, ed.data); await mirrorLive(); toast('Players can now open this map and watch it change live', 3200); }
-    else { if (tableMapId() === ed.id) { writeDoc('campaign/table', { map: null, at: Date.now() }, 'update'); S.tableDoc = Object.assign({}, S.tableDoc, { map: null }); } delDoc('live/' + ed.id); delDoc('livedata/' + ed.id); if (ed.meta.liveBg) { dropImg(ed.meta.liveBg); ed.meta.liveBg = null; ed.meta.liveBgFrom = null; } toast('Map hidden from players'); }
+    if (on) { ed.flush(); writeLive(ed.id, ed.data); await mirrorLive(); toast('Players can now open this map and watch it change live', 3200); }
+    else { if (tableMapId() === ed.id) { writeDoc('campaign/table', { map: null, at: Date.now() }, 'update'); S.tableDoc = Object.assign({}, S.tableDoc, { map: null }); } dropLive(ed.id); if (ed.meta.liveBg) { dropImg(ed.meta.liveBg); ed.meta.liveBg = null; ed.meta.liveBgFrom = null; } toast('Map hidden from players'); }
     writeDoc(metaPath(ed.id), { live: ed.meta.live, liveBg: ed.meta.liveBg || null, liveBgFrom: ed.meta.liveBgFrom || null }, 'update');
     const i = S.maps.findIndex(m => m._id === ed.id); if (i >= 0) S.maps[i] = Object.assign({ _id: ed.id }, ed.meta);
   }
@@ -9192,7 +9354,7 @@ function MapEditor(meta0, opts = {}) {
     if (e.key === 'Escape') { selectTok(null); }
     else if (e.key === 'Delete' || e.key === 'Backspace') { const t = (ed.data.tokens || []).find(x => x.id === ed.sel); if (t) { e.preventDefault(); pushUndo(); ed.data.tokens = ed.data.tokens.filter(x => x !== t); ed.sel = null; changed(); drawTools(); } } };
     document.addEventListener('keydown', onKey); ed.unsubs.push(() => document.removeEventListener('keydown', onKey)); }
-  ed.destroy = () => { if (rulerShared) { ed.ruler = null; shareRuler(true); } try { ro.disconnect(); } catch (e) { } if (raf) cancelAnimationFrame(raf); ed.unsubs.forEach(u => { try { u(); } catch (e) { } }); ed.unsubs = []; };
+  ed.destroy = () => { if (!PLAYER && ed.metaAt && ed.meta.upd > ed.metaAt) writeDoc(metaPath(ed.id), { upd: ed.meta.upd }, 'update'); if (rulerShared) { ed.ruler = null; shareRuler(true); } try { ro.disconnect(); } catch (e) { } if (raf) cancelAnimationFrame(raf); ed.unsubs.forEach(u => { try { u(); } catch (e) { } }); ed.unsubs = []; };
   return ed;
 }
 
@@ -9739,7 +9901,7 @@ async function enterCampaign(cid) {
   renderPortal();
 }
 function exitCampaign() {
-  closeAllSheets(); unsubAll();
+  flushWrites(); closeAllSheets(); unsubAll();
   if (S.mapEd) { S.mapEd.destroy(); S.mapEd = null; }
   if (CLOUD.infoUnsub) { try { CLOUD.infoUnsub(); } catch (e) { } CLOUD.infoUnsub = null; }
   S.role = null; rollHook = null; CLOUD.cid = null; CLOUD.camp = null; CAP.cloud = false; DB = null; ME.id = null; ME.owner = false; syncStatus();
@@ -10865,7 +11027,7 @@ function publishTurn(e, ifChanged) {
     const sig = JSON.stringify([e._id, e.secret, e.name, e.round, turn, list]); if (ifChanged && sig === S.turnSig) return; S.turnSig = sig;
     writeDoc('combat/turn', { enc: e._id, name: e.secret ? 'Combat' : e.name, round: e.round || 1, turn, list, at: Date.now() });
     S.turnPub = e._id;
-  } else if (S.turnPub === e._id || (S.turnDoc && S.turnDoc.enc === e._id)) { delDoc('combat/turn'); S.turnPub = null; S.turnDoc = null; }
+  } else if (S.turnPub === e._id || (S.turnDoc && S.turnDoc.enc === e._id)) { delDoc('combat/turn'); S.turnPub = null; S.turnDoc = null; S.turnSig = null; }
 }
 const turnLive = t => !!t && Array.isArray(t.list) && t.list.length && Date.now() - (t.at || 0) < 8 * 3600 * 1000;
 function turnCard() {
@@ -10950,6 +11112,40 @@ function maybeRollCall() {
   const pop = h('div', { class: 'scrim initpop callpop', style: { alignItems: 'center', zIndex: 70 } }, box);
   draw(null); document.body.append(pop);
   try { navigator.vibrate && navigator.vibrate(60); } catch (e) { }
+}
+
+/* ---------- a saving throw against damage: the caster chose it, the Game Master's card is waiting for this roll ---------- */
+const mySaveReqs = () => S.role === 'player' && ME.id ? (S.saveReqs || []).filter(r => r && r.uid === ME.id && ABIL.includes(r.k) && !((S.myInitRes || {}).sv || {})[r.id] && Date.now() - (r.at || 0) < 60 * 60 * 1000) : [];
+const saveAsked = new Set();
+function maybeSavePrompt(force) {
+  if (S.role !== 'player' || !S.char) return;
+  const open = mySaveReqs();
+  document.querySelectorAll('.savepop').forEach(x => { if (!open.some(r => r.id === x.dataset.id)) x.remove(); });   // answered, or the GM went ahead
+  if (document.querySelector('.callpop, .savepop')) return;
+  const r = open.find(x => force || !saveAsked.has(x.id)); if (!r) return;
+  saveAsked.add(r.id);
+  const bonus = D(S.char).save(r.k), lab = `${ABN[r.k]} saving throw`, st = { own: '' };
+  const send = (total, d20) => { writeDoc('initres/' + ME.id, { sv: { [r.id]: { total, d20: d20 || null, at: Date.now() } } }, 'update'); S.myInitRes = deepMerge(S.myInitRes || {}, { sv: { [r.id]: { total } } }); };
+  const close = () => { pop.remove(); refresh(); setTimeout(() => maybeSavePrompt(), 400); };
+  const box = h('div', { class: 'initbox', role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'save-ttl' });
+  const draw = res => {
+    box.textContent = '';
+    box.append(flameSvg('flame small'), h('div', { class: 'lbl', style: { color: 'var(--ember)' } }, [r.by, r.src].filter(Boolean).join('’s ') || 'Incoming damage'), h('h2', { id: 'save-ttl' }, lab));
+    if (res) { box.append(h('div', { class: 'inittot' }, String(res)), h('p', { class: 'small muted' }, 'Sent. The Game Master applies the damage.'), h('button', { class: 'btn primary', style: { width: '100%' }, onclick: close }, 'Back to the fire')); setTimeout(() => { if (document.body.contains(pop)) close(); }, 3500); return; }
+    box.append(h('p', { class: 'small muted', style: { margin: '4px 0 0' } }, 'Roll to see how much of the damage you take.'),
+      h('button', { class: 'btn primary', style: { width: '100%', minHeight: '58px', fontSize: '18px', marginTop: '12px' }, onclick: () => { const x = doRoll('1d20' + (bonus >= 0 ? '+' : '') + bonus, { label: lab, kind: 'save' }); if (!x) return; send(x.total, x.d20); draw(x.total); } }, `Roll ${sgn(bonus)}`),
+      h('div', { class: 'row nowrap mt' }, h('input', { class: 'in num', inputmode: 'numeric', placeholder: 'Rolled real dice?', 'aria-label': 'Total from your own dice', oninput: e => st.own = e.target.value, style: { flex: 1 } }),
+        h('button', { class: 'btn', onclick: () => { const v = parseNum(st.own, true); if (v == null) { toast('Enter your total.'); return; } send(v, null); draw(v); } }, 'Send')),
+      h('button', { class: 'btn ghost sm', style: { marginTop: '8px' }, onclick: close }, 'Not now'));
+  };
+  const pop = h('div', { class: 'scrim initpop savepop', 'data-id': r.id, style: { alignItems: 'center', zIndex: 70 } }, box);
+  draw(null); document.body.append(pop);
+  try { navigator.vibrate && navigator.vibrate([60, 40, 60]); } catch (e) { }
+}
+function saveWaitCard() {
+  const open = mySaveReqs(); if (!open.length) return null; const r = open[0];
+  return h('section', { class: 'nowcard savewait', role: 'status' }, h('div', { class: 'row nowrap' }, h('div', { class: 'grow' }, h('div', { class: 'lbl' }, 'Saving throw'),
+    h('div', { class: 'small' }, `The Game Master is waiting for your ${ABN[r.k]} save${r.src ? ' against ' + r.src : ''}.`)), h('button', { class: 'btn primary sm', onclick: () => maybeSavePrompt(true) }, 'Roll')));
 }
 
 /* ---------- area damage: one amount, several combatants, half for those who saved ---------- */
@@ -11185,11 +11381,12 @@ const lootButton = () => h('button', { class: 'btn sm', onclick: openLoot }, ico
 
 /* ---------- what player.js and gm.js call into ---------- */
 function playerTableSubs(me) {
-  S.turn = null; S.rollCall = null; S.loot = null;
+  S.turn = null; S.rollCall = null; S.loot = null; S.saveReqs = [];
   sub(DB.doc('combat/turn'), s => onTurnDoc(s.exists ? s.data() : null));
   sub(DB.doc('combat/hits'), s => onHitsDoc(s.exists ? s.data() : null));
   sub(DB.doc('combat/call'), s => { S.rollCall = s.exists ? s.data() : null; if (!S.rollCall) document.querySelectorAll('.callpop').forEach(x => x.remove()); maybeRollCall(); });
-  sub(DB.doc('initres/' + me), () => setTimeout(maybeRollCall));
+  sub(DB.doc('initres/' + me), () => setTimeout(() => { maybeRollCall(); maybeSavePrompt(); }));
+  sub(DB.doc('combat/saves'), s => { S.saveReqs = s.exists ? (s.data().list || []) : []; maybeSavePrompt(); refresh(); });
   sub(DB.doc('campaign/loot'), s => { S.loot = s.exists ? s.data() : null; refresh(); refreshSheets(); });
   lootClaimSub(() => { refresh(); refreshSheets(); });
   playerCampSubs(me);
@@ -11209,7 +11406,7 @@ function onInitResponses() {
   refreshSheets();
 }
 /* cards at the top of the player's Camp page, and the row of table tools above the roll feed */
-function campTopCards() { return [clockCard(), amAway() ? h('div', { class: 'awaynote small' }, h('b', null, 'You’re down as away this session. '), 'The Game Master won’t add you to fights or ask you to roll until you’re back.') : null, turnCard(), ...readiedCards(S.char), recapCard()].filter(Boolean); }
+function campTopCards() { return [clockCard(), saveWaitCard(), amAway() ? h('div', { class: 'awaynote small' }, h('b', null, 'You’re down as away this session. '), 'The Game Master won’t add you to fights or ask you to roll until you’re back.') : null, turnCard(), ...readiedCards(S.char), recapCard()].filter(Boolean); }
 const campToolsRow = () => h('div', { class: 'row tablerow' }, lootButton(), loreOf().length ? loreButton() : null);
 const gmCampTools = () => h('div', { class: 'row tablerow' }, h('button', { class: 'btn sm', onclick: openXpPanel }, icon('crown'), 'Experience'), h('button', { class: 'btn sm', onclick: openRollCall }, icon('d20'), 'Call for a roll'), h('button', { class: 'btn sm', onclick: callRest }, icon('camp'), 'Call a rest'), S.clock ? null : h('button', { class: 'btn sm', onclick: openClock }, icon('clock'), 'Date and time'), lootButton(),
   h('button', { class: 'btn sm', onclick: openNotes }, icon('journal'), 'Campaign notes'), h('button', { class: 'btn sm', onclick: openRecapEditor }, icon('edit'), 'Session recap'));
@@ -11359,6 +11556,34 @@ const scaled = (amt, f) => f === 0.5 ? Math.floor(amt / 2) : Math.round(amt * f)
 let lastTarget = null, lastDmgTargets = [];
 /* the targets on a roll card: a short scrolling list, so a big fight doesn't fill the screen, grouped (creatures, your side),
    with All, OK and Skip underneath. One tap picks for an attack; damage can go to several, then OK */
+/* ---------- saving throws against damage: the caster picks the save, each target rolls it, the GM's card halves it ---------- */
+const spellOfRoll = (o, label) => (o && o.spell && SPL.find(s => s.n === o.spell)) || (label ? SPL.find(s => String(label).startsWith(s.n + ' (')) : null) || null;
+const saveHalves = sp => !sp || /half as much damage|half damage/i.test(sp.d || '');
+const cleanSave = v => v && ABIL.includes(v.k) ? { k: v.k, dc: v.dc != null && v.dc !== '' && isFinite(+v.dc) ? clamp(Math.round(+v.dc), 1, 40) : null, half: !!v.half } : null;
+const hasEvasion = ch => { try { return !!ch && featuresOf(ch).some(f => /^Evasion$/i.test(f.n)); } catch (e) { return false; } };
+/* the save picker on a damage card: which save, its DC, and whether a success halves the damage */
+function saveCtl(sv, keep, open) {
+  const wrap = h('div', { class: 'saverow' });
+  const draw = () => {
+    wrap.textContent = '';
+    if (!open) {   // folded to one line so a waiting card stays small; tap to change
+      wrap.append(h('button', { class: 'chip savesum', type: 'button', 'aria-label': 'Change the saving throw', onclick: () => { keep && keep(); open = true; draw(); } }, sv.k ? `${ABN[sv.k].slice(0, 3)} save${sv.dc != null ? ' DC ' + sv.dc : ''}${sv.half ? ', half' : ''}` : 'No saving throw', icon('edit')));
+      return;
+    }
+    wrap.append(h('select', { class: 'in savek', 'aria-label': 'Saving throw', onchange: e => { keep && keep(); sv.k = e.target.value || null; draw(); } }, h('option', { value: '' }, 'No saving throw'), ABIL.map(k => h('option', { value: k, selected: sv.k === k ? true : null }, ABN[k] + ' save'))));
+    if (!sv.k) return;
+    wrap.append(h('label', { class: 'tiny muted savelab' }, 'DC', h('input', { class: 'in num savedc', inputmode: 'numeric', 'aria-label': 'Save DC', value: sv.dc != null ? String(sv.dc) : '', oninput: e => { keep && keep(); sv.dc = parseNum(e.target.value); } })),
+      h('label', { class: 'chip markadd savehalf' }, h('input', { type: 'checkbox', checked: !!sv.half, onchange: e => { keep && keep(); sv.half = e.target.checked; } }), ' half on a success'));
+  };
+  draw(); return wrap;
+}
+/* spells offer their own save straight away; other damage (a breath weapon) can add one */
+function addSaveCtl(mp, sv, sp, keep) {
+  if (sp && sv.k) { mp.addExtra(saveCtl(sv, keep)); return; }
+  const slot = h('div', { class: 'saverow' }, h('button', { class: 'chip', type: 'button', onclick: () => { keep && keep(); sv.k = sv.k || 'dex'; slot.replaceWith(saveCtl(sv, keep, true)); } }, '+ Saving throw'));
+  mp.addExtra(slot);
+}
+const saveDesc = sv => sv && sv.k ? `${ABN[sv.k]} save${sv.dc != null ? ' DC ' + sv.dc : ''}${sv.half ? ', half on a success' : ''}` : '';
 function targetPick(el, items, o) {
   /* three or fewer: chips on one line with the label, as small as the card can be; more: the scrolling list */
   const compact = items.length <= 3;
@@ -11420,17 +11645,20 @@ function rollCardExtras(card, r, o) {
     /* your Hex or Hunter's Mark adds its die when the marked creature is one of the targets */
     const mk = myMarks().find(e => e.mark.t && order.some(f => f.id === e.mark.t)), mi = mk && CURSE_SPELLS[mk.mark.n];
     let markOn = !!mk;
+    const sp0 = spl || spellOfRoll(o, r.label), dd0 = S.char ? D(S.char) : null, sv = { k: sp0 ? spellSave(sp0) : null, dc: dd0 && dd0.sa && isFinite(dd0.sdc) ? dd0.sdc : null, half: saveHalves(sp0) };
     const mp = targetPick(el, order, { multi: true, label: 'Damage to', keep, onOk: picked => {
       lastTarget = picked[0].id; lastDmgTargets = picked.map(f => f.id);
+      const save = cleanSave(sv);
       const extra = [];
       if (mk && markOn && picked.some(f => f.id === mk.mark.t)) { const die = r.crit ? mi.die.replace(/^(\d+)d/, (m, n) => (2 * +n) + 'd') : mi.die, xr = doRoll(die, { label: `${mk.mark.n}: ${mi.type} damage`, who: S.char.name, kind: 'dmg', applied: true, dtype: mi.type, snd: 'spell' });
         if (xr) extra.push({ t: mk.mark.t, tn: mk.mark.tn, amount: xr.total, type: mi.type, label: mk.mark.n }); }
       const parts = rollParts(r, type), pt = partsType(parts) || type;
-      writeDoc('initres/' + ME.id, { dmg: Object.assign({ id: nid(), t: picked[0].id, tn: picked[0].n, ts: picked.map(f => ({ t: f.id, tn: f.n })), amount: Math.max(0, r.total), type: pt, parts, label: r.label, crit: !!r.crit, extra, at: Date.now() }, condOn.size ? { cond: [...condOn], src: spl.n, ckey: concKeyFor(spl.n) } : {}) }, 'update');
+      writeDoc('initres/' + ME.id, { dmg: Object.assign({ id: nid(), t: picked[0].id, tn: picked[0].n, ts: picked.map(f => ({ t: f.id, tn: f.n })), amount: Math.max(0, r.total), type: pt, parts, label: r.label, crit: !!r.crit, extra, at: Date.now() }, save ? { save } : {}, condOn.size ? { cond: [...condOn], src: spl.n, ckey: concKeyFor(spl.n) } : {}) }, 'update');
       const said = parts.length > 1 ? parts.map(p => `${p.amount}${p.type ? ' ' + p.type : ''}`).join(' + ') : `${Math.max(0, r.total)}${pt ? ' ' + pt : ''}`;
-      done(el, `Sent: ${said} damage to ${picked.map(f => f.n).join(', ')}${extra.length ? ` and ${extra[0].amount} ${extra[0].type} (${extra[0].label}) to ${extra[0].tn}` : ''}. The Game Master applies it.`);
+      done(el, `Sent: ${said} damage to ${picked.map(f => f.n).join(', ')}${extra.length ? ` and ${extra[0].amount} ${extra[0].type} (${extra[0].label}) to ${extra[0].tn}` : ''}${save ? `, ${saveDesc(save)}. Each target rolls the save, then` : '.'} The Game Master applies it.`);
     } });
     if (mk) mp.addExtra(h('label', { class: 'chip markadd' }, h('input', { type: 'checkbox', checked: true, onchange: ev => { keep(); markOn = ev.target.checked; } }), ` +${mi.die} ${mi.type} on ${mk.mark.tn} (${mk.mark.n})`));
+    addSaveCtl(mp, sv, sp0, keep);
     sconds.forEach(n => mp.addExtra(h('label', { class: 'chip markadd' }, h('input', { type: 'checkbox', checked: true, onchange: ev => { keep(); ev.target.checked ? condOn.add(n) : condOn.delete(n); } }), ` and ${n} if it fails`)));
     (lastDmgTargets.length ? lastDmgTargets : [lastTarget]).forEach(id => { if (id && order.some(f => f.id === id)) mp.sel.add(id); }); mp.sync();
     skip(el); return el;
@@ -11456,9 +11684,16 @@ function rollCardExtras(card, r, o) {
   const type = dmgTypeOf(o, r.label + ' ' + (o.text || ''));
   const el = row('Damage to');
   const sel0 = tgt[o.who] && order.some(x => x.key === tgt[o.who]) ? [tgt[o.who]] : [];
-  targetPick(el, order, { multi: true, label: 'Damage to', keep, sel: sel0, onOk: picked => {
+  const spG = spellOfRoll(o, r.label), svG = { k: spG ? spellSave(spG) : null, dc: null, half: saveHalves(spG) };
+  const gp = targetPick(el, order, { multi: true, label: 'Damage to', keep, sel: sel0, onOk: picked => {
     tgt[o.who] = picked[0].key;
     const parts = rollParts(r, type), lines = [];
+    const save = e ? cleanSave(svG) : null;
+    if (save) {   // each target saves first: the damage waits on the GM's card until the saves are in
+      const gid = nid();
+      picked.forEach((x, i) => { if (!x.c) return; (S.dmgPending = S.dmgPending || []).push({ id: gid + ':' + i, gid, uid: null, by: o.who, enc: e._id, t: x.c.id, tn: x.n, parts, bparts: parts, type, label: r.label, crit: !!r.crit, save, at: Date.now() }); });
+      drawDamagePrompts(); done(el, `${saveDesc(save)}: waiting for the saves on your card.`); return;
+    }
     const e1 = e ? clone(getEnc(e._id)) : null; let changed = false;
     picked.forEach(x => {
       const u = x.u || (x.c && x.c.k === 'pc' ? x.c.ref : null);
@@ -11473,6 +11708,7 @@ function rollCardExtras(card, r, o) {
     if (changed) saveEnc(e1);
     done(el, lines.join('. ') + '.');
   } });
+  if (e) addSaveCtl(gp, svG, spG, keep);
   skip(el); return el;
 }
 function gmDamagePC(uid, dmg) {
@@ -11510,8 +11746,8 @@ function processAttacks() {
       const extra = (Array.isArray(d.extra) ? d.extra : []).slice(0, 10), tids = ts.map(x => x.t);
       ts.slice(0, 20).forEach((x, i) => { const id = ts.length > 1 ? d.id + ':' + i : d.id; if (ts.length > 1) { if (seen.has(id)) return; seen.add(id); }
         const mine = extra.filter(y => y && y.t === x.t).map(y => cleanP({ type: y.type, amount: y.amount, w: y.label || 'Extra' }));
-        (S.dmgPending = S.dmgPending || []).push(Object.assign({ uid, enc: e0._id }, d, { id, gid: d.id, t: x.t, tn: x.tn, bparts, parts: bparts.concat(mine) })); });
-      extra.forEach((x, i) => { if (!x || tids.includes(x.t)) return; const id = d.id + ':x' + i; if (seen.has(id)) return; seen.add(id); const p = cleanP({ type: x.type, amount: x.amount, w: x.label || 'Extra' }); (S.dmgPending = S.dmgPending || []).push(Object.assign({ uid, enc: e0._id }, d, { id, gid: d.id, t: x.t, tn: x.tn, bparts, parts: [p] })); });
+        (S.dmgPending = S.dmgPending || []).push(Object.assign({ uid, enc: e0._id }, d, { id, gid: d.id, t: x.t, tn: x.tn, bparts, parts: bparts.concat(mine), save: cleanSave(d.save) })); });
+      extra.forEach((x, i) => { if (!x || tids.includes(x.t)) return; const id = d.id + ':x' + i; if (seen.has(id)) return; seen.add(id); const p = cleanP({ type: x.type, amount: x.amount, w: x.label || 'Extra' }); (S.dmgPending = S.dmgPending || []).push(Object.assign({ uid, enc: e0._id }, d, { id, gid: d.id, t: x.t, tn: x.tn, bparts, parts: [p], save: null })); });
     }
   });
   drawDamagePrompts();
@@ -11525,8 +11761,31 @@ function dmgDoneSet() {
 function markDmgDone(ids) { const s = dmgDoneSet(); ids.forEach(id => s.add(id)); try { lsSet('cf-dmgdone-' + campKey(), JSON.stringify([...s].slice(-400))); } catch (e) { } }
 const QUEUE_HOURS = 12;
 const dmgUi = id => (S.dmgUi = S.dmgUi || {})[id] || (S.dmgUi[id] = {});
+/* a target's save: a player's comes back through their initres document, a creature's is rolled on the GM's card */
+function saveResult(d, c) {
+  if (!d.save || !c) return null;
+  if (c.k === 'pc') { const x = (((S.initres || {})[c.ref] || {}).sv || {})[d.id]; return x && x.total != null ? { total: +x.total, d20: x.d20 || null } : null; }
+  return dmgUi(d.id).sv || null;
+}
+const SAVE_AUTOFAIL = ['Paralyzed', 'Petrified', 'Stunned', 'Unconscious'];
+function rollCbSave(d, c) {
+  const k = d.save.k, why = (k === 'str' || k === 'dex') && (c.cond || []).find(n => SAVE_AUTOFAIL.includes(n));
+  if (why) { dmgUi(d.id).sv = { total: 0, auto: why }; return; }
+  const m = cbSaveMod(c, k), d20 = rnd(20); dmgUi(d.id).sv = { total: d20 + m, d20 };
+}
+/* players are asked for their saves through combat/saves: one entry per player and damage still waiting on their roll */
+function syncSaveReqs() {
+  const reqs = [];
+  (S.dmgPending || []).forEach(d => {
+    if (!d.save) return; const e = getEnc(d.enc), c = e && e.list.find(x => x.id === d.t); if (!c || c.k !== 'pc' || dmgUi(d.id).pick || saveResult(d, c)) return;
+    reqs.push({ id: d.id, uid: c.ref, k: d.save.k, src: String(d.label || '').replace(/:.*$/, '').replace(/ \(level \d+\)/, ''), by: d.uid ? pcName(d.uid) : (d.by || ''), at: d.at || Date.now() });
+  });
+  const sig = JSON.stringify(reqs.map(r => r.id)); if (sig === S.saveReqSig) return; S.saveReqSig = sig;
+  writeDoc('combat/saves', { list: reqs.slice(0, 24), at: Date.now() });
+}
 function drawDamagePrompts() {
   if (S.role !== 'gm') { document.querySelectorAll('.dmgstack').forEach(x => x.remove()); return; }
+  syncSaveReqs();
   const q = (S.dmgPending || []).filter(d => getEnc(d.enc)), cq = (S.condPending || []).filter(x => getEnc(x.enc)), kq = S.concPending || [];
   let stack = document.querySelector('.dmgstack');
   if (!q.length && !cq.length && !kq.length) { if (stack) stack.remove(); return; }
@@ -11556,8 +11815,12 @@ function damageCard(grp) {
   const d0 = grp[0], e0 = getEnc(d0.enc); if (!e0) return null;
   const rows = grp.map(d => { const c = e0.list.find(x => x.id === d.t), v = c && cbView(c); if (!v) return { d, gone: true };
     const m = c.k === 'mon' ? getMon(c.ref) : null, defOf = t => c.k === 'pc' ? pcDefence(S.chars[c.ref], t) : monDefence(m, t, c.cond);
-    const ps = d.parts || [{ type: d.type, amount: d.amount }], ui = dmgUi(d.id);
-    return { d, c, v, full: typedDamage(ps, defOf, false), half: typedDamage(ps, defOf, true), get pick() { return ui.pick || 'full'; }, set pick(k) { ui.pick = k; } }; });
+    const ps = d.parts || [{ type: d.type, amount: d.amount }], ui = dmgUi(d.id), res = saveResult(d, c);
+    /* Evasion: a Dexterity save that would halve the damage takes none on a success, half on a failure */
+    const ev = !!(d.save && d.save.k === 'dex' && d.save.half && c.k === 'pc' && hasEvasion(S.chars[c.ref]));
+    return { d, c, v, res, ev, waiting: !!d.save && !ui.pick && !res, full: typedDamage(ps, defOf, false), half: typedDamage(ps, defOf, true),
+      get pick() { if (ui.pick) return ui.pick; if (!d.save || !res || d.save.dc == null) return 'full'; const ok = res.total >= d.save.dc; return ev ? (ok ? 'none' : 'half') : ok ? (d.save.half ? 'half' : 'none') : 'full'; },
+      set pick(k) { ui.pick = k; } }; });
   const live = rows.filter(r => !r.gone), conds = Array.isArray(d0.cond) ? d0.cond.filter(n => CONDITIONS_HARM.includes(n)).slice(0, 4) : [];
   const amountOf = r => r.pick === 'none' ? null : r.pick === 'half' ? r.half.total : r.full.total;
   const finish = apply => {
@@ -11576,17 +11839,26 @@ function damageCard(grp) {
     drawDamagePrompts();
   };
   if (!live.length) { setTimeout(() => finish(false)); return null; }
-  const total = live.reduce((s, r) => s + (amountOf(r) || 0), 0), nT = new Set(live.map(r => r.d.t)).size;
+  const total = live.reduce((s, r) => s + (amountOf(r) || 0), 0), nT = new Set(live.map(r => r.d.t)).size, who = d0.uid ? pcName(d0.uid) : (d0.by || 'A creature');
+  const waiting = live.filter(r => r.waiting).length, toRoll = live.filter(r => r.waiting && r.c.k !== 'pc');
+  const saveLine = r => { const sv = r.d.save; if (!sv) return null; const lab = ABN[sv.k] + ' save';
+    if (r.res) { const ok = sv.dc != null ? r.res.total >= sv.dc : null;
+      return h('div', { class: 'tiny savel' + (ok == null ? '' : ok ? ' ok' : ' bad') }, r.res.auto ? `${lab}: fails, ${r.res.auto.toLowerCase()}` : `${lab} ${r.res.total}${r.res.d20 ? ` (d20 ${r.res.d20})` : ''}${ok == null ? '' : ok ? ': saved' : ': failed'}${r.ev ? ' (Evasion)' : ''}`); }
+    if (r.c.k === 'pc') return h('div', { class: 'tiny savel wait' }, r.waiting ? `${lab}: waiting for ${pcName(r.c.ref)} to roll` : `${lab}: not rolled`);
+    return r.waiting ? h('button', { class: 'chip saveroll', type: 'button', onclick: () => { rollCbSave(r.d, r.c); drawDamagePrompts(); } }, `Roll ${lab} (${sgn(cbSaveMod(r.c, sv.k))})`) : null; };
   const rolled = typedDamage(d0.bparts || [{ type: d0.type, amount: d0.amount }], () => 1, false).lines, rolledTxt = rolled.length > 1 ? `${rolled.reduce((s, l) => s + l.amount, 0)} damage: ${rolled.map(l => `${l.amount}${l.type ? ' ' + l.type : ''}`).join(' + ')}` : `${rolled[0].amount}${rolled[0].type ? ' ' + rolled[0].type : ''} damage`;
   return h('div', { class: 'stackcard dmgq', role: 'group', 'aria-label': 'Damage to approve' }, h('div', { class: 'grow' },
-    h('div', { class: 't' }, nT === 1 ? `${pcName(d0.uid)} hits ${live[0].v.n}` : `${pcName(d0.uid)}: damage to ${nT}`),
-    h('div', { class: 's small' }, `${rolledTxt}${d0.crit ? ' (critical)' : ''}${d0.label ? ', ' + d0.label.replace(/:.*$/, '') : ''}.${conds.length ? ` ${d0.src || 'The spell'} can also make the target ${conds.join(' and ')}.` : ''}`),
+    h('div', { class: 't' }, nT === 1 ? `${who} hits ${live[0].v.n}` : `${who}: damage to ${nT}`),
+    h('div', { class: 's small' }, `${rolledTxt}${d0.crit ? ' (critical)' : ''}${d0.label ? ', ' + d0.label.replace(/:.*$/, '') : ''}.${d0.save ? ` ${saveDesc(d0.save)}.` : ''}${conds.length ? ` ${d0.src || 'The spell'} can also make the target ${conds.join(' and ')}.` : ''}`),
     h('div', { class: 'dmgrows' }, live.map(r => { const td = r.pick === 'half' ? r.half : r.full;
       return h('div', { class: 'dmgrow' + (conds.length ? ' wrap' : '') }, h('div', { class: 'grow', style: { minWidth: 0 } }, h('b', null, r.v.n), h('span', { class: 'tiny muted' }, ` ${r.v.hp}/${r.v.max} HP`),
+        saveLine(r),
         r.pick === 'none' ? null : h('div', { class: 'tiny dmgsplit' + (td.lines.some(l => l.f !== 1) ? ' def' : '') }, typedText(td.lines) + (r.pick === 'half' ? ', halved by the save' : ''))),
       h('div', { class: 'seg mini', role: 'group', 'aria-label': 'Damage to ' + r.v.n }, [['full', String(r.full.total)], ['half', 'Half ' + r.half.total], ['none', 'None']].map(([k, l]) => h('button', { 'aria-pressed': r.pick === k ? 'true' : 'false', onclick: () => { r.pick = k; drawDamagePrompts(); } }, l))),
       conds.length ? h('div', { class: 'chips condrow' }, condToggles(r.d.id, conds, r.pick === 'full')) : null); })),
-    h('div', { class: 'acts' }, h('button', { class: 'btn sm primary', onclick: () => finish(true) }, live.length === 1 ? `Apply ${amountOf(live[0]) == null ? 'nothing' : amountOf(live[0])}` : `Apply (${total} in all)`), h('button', { class: 'btn sm ghost', onclick: () => finish(false) }, 'Ignore'))));
+    h('div', { class: 'acts' }, toRoll.length > 1 ? h('button', { class: 'btn sm', onclick: () => { toRoll.forEach(r => rollCbSave(r.d, r.c)); drawDamagePrompts(); } }, `Roll ${toRoll.length} creature saves`) : null,
+      waiting ? h('button', { class: 'btn sm primary', disabled: true, title: 'Choose Full, Half or None to apply without waiting' }, `Waiting for ${waiting} save${waiting === 1 ? '' : 's'}`)
+        : h('button', { class: 'btn sm primary', onclick: () => finish(true) }, live.length === 1 ? `Apply ${amountOf(live[0]) == null ? 'nothing' : amountOf(live[0])}` : `Apply (${total} in all)`), h('button', { class: 'btn sm ghost', onclick: () => finish(false) }, 'Ignore'))));
 }
 
 /* ---------- spells that put a condition on their target ---------- */
