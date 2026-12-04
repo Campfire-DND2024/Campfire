@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14100D" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#14100D" media="(prefers-color-scheme: dark)">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; manifest-src 'self'; worker-src 'self'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; manifest-src 'self'; worker-src 'self'; media-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <script>window.CF_PWA = true;</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -1032,6 +1032,10 @@ div.shoprow{cursor:default}
 .savewait{margin-bottom:14px}
 .chip.savesum{gap:6px;min-height:30px;font-size:13px}
 .chip.savesum svg{width:14px;height:14px;opacity:.7}
+.padhead{font-size:13px;font-weight:700;color:var(--faint);margin:14px 2px 6px}
+.padhead:first-of-type{margin-top:6px}
+.musnow{gap:8px;margin:0 0 4px;padding:8px 10px;border-radius:12px;background:var(--surface);border:1px solid var(--line)}
+.pad.mus{font-size:13px;line-height:1.2}
 
 </style>
 </head>
@@ -4939,8 +4943,13 @@ function workingsSection(c, d) {
 }
 
 /* ================= Change log: every version of Campfire, newest first ================= */
-const APP_VERSION = '6.28';
+const APP_VERSION = '6.29';
 const CHANGELOG = [
+  ['6.29', 'December 2026', [
+    'Music on the soundboard: 19 tracks in seven moods (Battle, On the road, Tavern and town, Castle and court, Forest, Dark places and At sea) from the open-source games The Battle for Wesnoth, Flare and OpenClonk. Tap a track to play it; picking another crossfades, and when one ends the next in its mood plays. Music has its own volume, plays on players’ phones when you share sounds, and Music credits lists every composer and licence. In the web app each track is kept on the phone the first time it plays.',
+    'More recorded sounds on the soundboard, all public-domain recordings that work offline. New effects: Draw a sword, Drink a potion, Goblins, Zombie, Ogre, Slime, Monster dies, Scream, Door slam, Stone door, Lock and key, Treasure, Turn a page and Earthquake. New ambience: Forest by day, River, Swamp, Ticking clock, Bubbling cauldron and Creeping things.',
+    'The Wolf howl and Heartbeat pads now use real recordings, the ghostly wail and Victory have more takes, the busy tavern has laughter, and a wolf howls now and then in the forest at night.',
+    'The soundboard is grouped: ambience Outdoors or Indoors and underground; effects for Combat, Magic, Creatures, Places and things, and Moments. The claude.ai version, which can’t carry the recordings or music, shows only the sounds it can make.']],
   ['6.28', 'December 2026', [
     'Saving throws on damage. When a spell’s damage asks who it hits, it now offers the spell’s saving throw: the ability, your spell save DC, and half damage on a success. Each target is asked to roll: players get a prompt on their phone (tap Not now and Camp keeps a reminder), and the Game Master rolls for creatures from the damage card, one at a time or all at once. The card fills in full or half damage from each result, Evasion included, and applies it once the saves are in. The GM can still choose Full, Half or None for anyone. A breath weapon or other damage can add a save with + Saving throw.',
     'Magic weapons. Equipping a Flame Tongue, a Weapon +1, a Dagger of Venom or any other magic weapon now puts its attack on your sheet, magic bonus included. If it could be one of several weapons, you’re asked which when you add it, and the sheet and its item card ask too until you choose. A magic weapon whose weapon isn’t in the rules (a Boomerang +1) takes an attack bonus and damage on its item card.',
@@ -10094,6 +10103,19 @@ const AMB = {
   dungeon: ['Dungeon drone', (dest) => [drone(dest, [41.2, 61.7, 82.4], 0.12), every(dest, () => R(6000, 14000), t => noise(t, 1.2, { kind: 'brown', type: 'lowpass', f: 300, a: 0.4, peak: 0.25, dest }))]],
   battle: ['Battle', (dest) => [lfoNoise(dest, 'pink', 400, 1800, 0.3, 0.25), every(dest, () => R(600, 2200), t => SFX[['sword', 'arrow', 'miss'][Math.floor(R(0, 3))]][1](t)), every(dest, () => R(5000, 11000), t => SFX.drums[1](t))]],
 };
+/* recordings only: these have no computer-made version, so they're hidden where the recordings can't load */
+const REC_FX = { unsheathe: 'Draw a sword', potion: 'Drink a potion', goblin: 'Goblins', zombie: 'Zombie', ogre: 'Ogre', slime: 'Slime', die: 'Monster dies', shriek: 'Scream', slam: 'Door slam', stonedoor: 'Stone door', lock: 'Lock and key', treasure: 'Treasure', page: 'Turn a page', quake: 'Earthquake' };
+const REC_AMB = { forestday: 'Forest by day', river: 'River', swamp: 'Swamp', clock: 'Ticking clock', cauldron: 'Bubbling cauldron', creeping: 'Creeping things' };
+const REC_ONLY = new Set(Object.keys(REC_FX).concat(Object.keys(REC_AMB)));
+Object.entries(REC_FX).forEach(([k, label]) => { SFX[k] = [label, () => { }]; });
+Object.entries(REC_AMB).forEach(([k, label]) => { AMB[k] = [label, () => []]; });
+/* how the soundboard groups them */
+const FX_GROUPS = [['Combat', ['sword', 'arrow', 'hit', 'crit', 'miss', 'unsheathe', 'drums', 'horn']], ['Magic', ['magic', 'zap', 'fireball', 'explosion', 'thunder', 'heal', 'portal', 'potion']],
+  ['Creatures', ['roar', 'growl', 'wolf', 'goblin', 'zombie', 'ogre', 'slime', 'die', 'scream', 'shriek']], ['Places and things', ['door', 'slam', 'stonedoor', 'knock', 'lock', 'footsteps', 'coins', 'treasure', 'page', 'bell', 'quake']],
+  ['Moments', ['dice', 'initiative', 'heartbeat', 'fanfare', 'defeat']]];
+const AMB_GROUPS = [['Outdoors', ['fire', 'rain', 'storm', 'wind', 'ocean', 'river', 'forestday', 'forest', 'swamp']], ['Indoors and underground', ['tavern', 'cauldron', 'clock', 'cave', 'dungeon', 'creeping', 'battle']]];
+const groupKeys = (groups, all) => { const seen = new Set(groups.flatMap(g => g[1])); const g = groups.map(([n, ks]) => [n, ks.filter(k => all[k])]); const rest = Object.keys(all).filter(k => !seen.has(k)); if (rest.length) g[g.length - 1][1].push(...rest); return g; };
+const shownHere = k => !REC_ONLY.has(k) || SMP.state !== 'none';
 function loopNoise(dest, kind, type, f, vol) { const ctx = SND.ctx, s = ctx.createBufferSource(); s.buffer = noiseBuf(kind, 4); s.loop = true; const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; const g = out(dest, vol); s.connect(fl); fl.connect(g); s.start(); return () => { try { s.stop(); } catch (e) { } }; }
 function lfoNoise(dest, kind, f1, f2, rate, vol) { const ctx = SND.ctx, s = ctx.createBufferSource(); s.buffer = noiseBuf(kind, 4); s.loop = true; const fl = ctx.createBiquadFilter(); fl.type = 'bandpass'; fl.Q.value = 1.2; fl.frequency.value = (f1 + f2) / 2;
   const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = rate; lg.gain.value = (f2 - f1) / 2; l.connect(lg); lg.connect(fl.frequency);
@@ -10108,13 +10130,14 @@ function every(dest, gap, fn) { let alive = true, timer = null; const next = () 
 function playSfx(key) { const ctx = audio(); if (!ctx || !SFX[key]) return; SFX[key][1](ctx.currentTime + 0.02); }
 function startAmb(key, vol = 0.7) {
   const ctx = audio(); if (!ctx || !AMB[key]) return; stopAmb(key);
+  if (SMP.state === 'idle' && REC_ONLY.has(key)) loadSamples();
   if (SMP.state === 'loading') { SND.loops[key] = { bus: ctx.createGain(), vol, stops: [] }; SMP.p.then(() => { if (SND.loops[key] && !SND.loops[key].stops.length) { delete SND.loops[key]; startAmb(key, vol); } }); return; }
   const bus = ctx.createGain(); bus.gain.setValueAtTime(0.0001, ctx.currentTime); bus.gain.exponentialRampToValueAtTime(Math.max(0.001, vol), ctx.currentTime + 1.5); bus.connect(SND.master);
   SND.loops[key] = { bus, vol, stops: AMB[key][1](bus) };
 }
 function setAmbVol(key, vol) { const l = SND.loops[key]; if (!l) return; l.vol = vol; l.bus.gain.setTargetAtTime(Math.max(0.0001, vol), SND.ctx.currentTime, 0.1); }
 function stopAmb(key) { const l = SND.loops[key]; if (!l) return; delete SND.loops[key]; const t = SND.ctx.currentTime; l.bus.gain.cancelScheduledValues(t); l.bus.gain.setTargetAtTime(0.0001, t, 0.4); setTimeout(() => { (l.stops || []).forEach(s => s()); try { l.bus.disconnect(); } catch (e) { } }, 2000); }
-function stopAllSound() { Object.keys(SND.loops).forEach(stopAmb); Object.values(SND.custom).forEach(c => { try { c.src && c.src.stop(); } catch (e) { } c.src = null; }); }
+function stopAllSound() { stopMusic(); Object.keys(SND.loops).forEach(stopAmb); Object.values(SND.custom).forEach(c => { try { c.src && c.src.stop(); } catch (e) { } c.src = null; }); }
 function setMasterVol(v) { SND.vol = v; try { localStorage.setItem('cf-snd-vol', String(v)); } catch (e) { } if (SND.master) SND.master.gain.setTargetAtTime(v, SND.ctx.currentTime, 0.05); }
 
 /* ---------- the GM's own sounds, kept in this device's storage ---------- */
@@ -10141,8 +10164,9 @@ function broadcast(kind, key, on) {
   if (CAP.local || !DB || S.role !== 'gm') return;
   if (kind === 'fx') { if (S.sndShare) writeDoc('combat/sound', { id: nid(), s: key, at: Date.now() }); return; }
   /* ambience: what's playing when sharing is on; nothing at all when it's off, so players always stop */
-  const amb = {}; if (S.sndShare) Object.entries(SND.loops).forEach(([k, l]) => amb[k] = Math.round(l.vol * 100) / 100);
-  writeDoc('combat/ambience', { amb, at: Date.now(), stop: !Object.keys(amb).length });
+  const amb = {}; let mus = null;
+  if (S.sndShare) { Object.entries(SND.loops).forEach(([k, l]) => amb[k] = Math.round(l.vol * 100) / 100); if (MUS.key) mus = { k: MUS.key, v: Math.round(MUS.vol * 100) / 100 }; }
+  writeDoc('combat/ambience', { amb, mus, at: Date.now(), stop: !Object.keys(amb).length && !mus });
 }
 function openSoundboard() {
   if (!audio()) { toast('Sound isn’t available on this device.'); return; }
@@ -10152,13 +10176,16 @@ function openSoundboard() {
     const body = h('div');
     body.append(h('div', { class: 'row nowrap', style: { marginBottom: '6px' } }, icon('sound'), h('input', { type: 'range', min: 0, max: 1, step: 0.05, value: SND.vol, 'aria-label': 'Master volume', style: { flex: 1 }, oninput: e => setMasterVol(+e.target.value) }),
       h('button', { class: 'btn sm', onclick: () => { stopAllSound(); broadcast('amb'); fillSheet(rec); } }, 'Stop all')));
-    if (!CAP.local) body.append(h('label', { class: 'pick' }, h('input', { type: 'checkbox', checked: !!S.sndShare, onchange: e => { S.sndShare = e.target.checked; try { localStorage.setItem('cf-snd-share', e.target.checked ? '1' : '0'); } catch (x) { } broadcast('amb'); } }), h('span', { class: 'grow' }, h('b', null, 'Play on players’ phones too'), h('div', { class: 'small muted' }, 'Built-in sounds and ambience also play on every player’s phone. Your own recordings only play on this device.'))));
+    if (!CAP.local) body.append(h('label', { class: 'pick' }, h('input', { type: 'checkbox', checked: !!S.sndShare, onchange: e => { S.sndShare = e.target.checked; try { localStorage.setItem('cf-snd-share', e.target.checked ? '1' : '0'); } catch (x) { } broadcast('amb'); } }), h('span', { class: 'grow' }, h('b', null, 'Play on players’ phones too'), h('div', { class: 'small muted' }, 'Built-in sounds, ambience and music also play on every player’s phone. Your own recordings only play on this device.'))));
+    if (musicHere()) body.append(...musicSection(rec));
     body.append(h('h2', { class: 'sec' }, 'Ambience'), h('p', { class: 'small muted', style: { marginTop: 0 } }, 'Tap to start or stop. Mix as many as you like.'));
-    body.append(h('div', { class: 'padgrid' }, Object.entries(AMB).map(([k, [label]]) => { const on = !!SND.loops[k];
-      return h('div', { class: 'pad amb' + (on ? ' on' : '') }, h('button', { class: 'padbtn', 'aria-pressed': on ? 'true' : 'false', onclick: () => { on ? stopAmb(k) : startAmb(k); broadcast('amb'); fillSheet(rec); } }, label),
-        on ? h('input', { type: 'range', min: 0.05, max: 1, step: 0.05, value: SND.loops[k].vol, 'aria-label': label + ' volume', oninput: e => setAmbVol(k, +e.target.value), onchange: () => broadcast('amb') }) : null); })));
+    groupKeys(AMB_GROUPS, AMB).forEach(([gname, keys]) => { keys = keys.filter(shownHere); if (!keys.length) return;
+      body.append(h('div', { class: 'padhead' }, gname), h('div', { class: 'padgrid' }, keys.map(k => { const label = AMB[k][0], on = !!SND.loops[k];
+        return h('div', { class: 'pad amb' + (on ? ' on' : '') }, h('button', { class: 'padbtn', 'aria-pressed': on ? 'true' : 'false', onclick: () => { on ? stopAmb(k) : startAmb(k); broadcast('amb'); fillSheet(rec); } }, label),
+          on ? h('input', { type: 'range', min: 0.05, max: 1, step: 0.05, value: SND.loops[k].vol, 'aria-label': label + ' volume', oninput: e => setAmbVol(k, +e.target.value), onchange: () => broadcast('amb') }) : null); }))); });
     body.append(h('h2', { class: 'sec' }, 'Effects'));
-    body.append(h('div', { class: 'padgrid' }, Object.entries(SFX).map(([k, [label]]) => h('button', { class: 'pad fx', onclick: e => { playSfx(k); broadcast('fx', k); const b = e.currentTarget; b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 300); } }, label))));
+    groupKeys(FX_GROUPS, SFX).forEach(([gname, keys]) => { keys = keys.filter(shownHere); if (!keys.length) return;
+      body.append(h('div', { class: 'padhead' }, gname), h('div', { class: 'padgrid' }, keys.map(k => { const label = SFX[k][0]; return h('button', { class: 'pad fx', onclick: e => { playSfx(k); broadcast('fx', k); const b = e.currentTarget; b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 300); } }, label); }))); });
     body.append(h('h2', { class: 'sec' }, h('span', { class: 'grow' }, 'Your sounds'), h('button', { class: 'btn sm primary', onclick: addCustomSound }, icon('plus'), 'Add')));
     const mine = S.sfx || [];
     if (!mine.length) body.append(h('p', { class: 'small muted' }, 'Add your own recordings or music (MP3, WAV or OGG). They’re saved on this device. Press and hold one to rename it, loop it or delete it.'));
@@ -10187,8 +10214,10 @@ function playerSoundSubs(me) {
     playSfx(d.s);
   });
   sub(DB.doc('combat/ambience'), s => {
-    const d = s.exists ? s.data() : null; const want = (d && !d.stop && tableSoundsOn() && Date.now() - (d.at || 0) < 6 * 3600 * 1000) ? (d.amb || {}) : {};
-    if (!Object.keys(want).length) { if (Object.keys(SND.loops).length) stopAllSound(); return; }
+    const d = s.exists ? s.data() : null, live = !!(d && !d.stop && tableSoundsOn() && Date.now() - (d.at || 0) < 6 * 3600 * 1000);
+    const want = live ? (d.amb || {}) : {}, wm = live && d.mus && MUS_BY[d.mus.k] && musicHere() ? d.mus : null;
+    if (wm && audio()) { if (MUS.key !== wm.k) playMusic(wm.k, wm.v); else setMusicVol(wm.v, false); } else if (!wm && MUS.key) stopMusic();
+    if (!Object.keys(want).length) { Object.keys(SND.loops).forEach(stopAmb); return; }
     if (!audio()) return;
     Object.keys(SND.loops).forEach(k => { if (!(k in want)) stopAmb(k); });
     Object.entries(want).forEach(([k, v]) => { if (!AMB[k]) return; if (SND.loops[k]) setAmbVol(k, v); else startAmb(k, v); });
@@ -10220,9 +10249,9 @@ function rollSound(r, o = {}) {
 }
 
 /* ================= Real recordings =================
-   The Android app and web app ship public-domain (CC0) recordings next to the page, as snd-*.m4a files.
+   The Android app and web app ship public-domain (CC0) recordings next to the page, as snd-*.mp3 files.
    When they're there, pads and roll sounds use them (with a little room reverb); otherwise the synthesised versions play. */
-const SAMPLE_SET = {"dice":4,"sword":4,"swish":3,"whoosh":2,"thunk":2,"hit":3,"metalhit":2,"explosion":2,"firewhoosh":2,"thunder":1,"spell":2,"creak":2,"dooropen":1,"knock":2,"step":4,"coins":2,"bell":1,"drum":3,"victory":1,"sting":1,"howl":1,"roar":3,"growl":1,"wail":2,"swell":1,"owl":1,"drip":3,"glass":3,"chain":3,"loop:fire":1,"loop:rain":1,"loop:wind":1,"loop:crickets":1};
+const SAMPLE_SET = {"dice":4,"sword":4,"swish":3,"whoosh":2,"thunk":2,"hit":3,"metalhit":2,"explosion":2,"firewhoosh":2,"thunder":1,"spell":2,"creak":2,"dooropen":1,"knock":2,"step":4,"coins":2,"bell":1,"drum":3,"victory":2,"sting":1,"howl":1,"roar":3,"growl":1,"wail":4,"swell":1,"owl":1,"drip":3,"glass":3,"chain":3,"loop:fire":1,"loop:rain":1,"loop:wind":1,"loop:crickets":1,"unsheathe":3,"lock":3,"stonedoor":1,"uncork":2,"gulp":2,"gem":3,"page":2,"slam":2,"goblin":4,"zombie":4,"ogre":4,"stomp":1,"slime":3,"die":4,"shriek":1,"laugh":1,"heart":1,"quake":1,"croak":1,"loop:swamp":1,"loop:river":1,"loop:forestday":1,"loop:clock":1,"loop:cauldron":1,"loop:creeping":1};
 const SMP = { state: 'idle', bufs: {}, wet: null };
 function sampleFile(name, i) { return name.startsWith('loop:') ? `snd-loop-${name.slice(5)}.mp3` : `snd-${name}-${i}.mp3`; }
 function loadSamples() {
@@ -10251,8 +10280,9 @@ function ps(name, t, { rate = 1, gain = 1, wet = 0.18, dest, i } = {}) {
   src.start(t); return src;
 }
 /* a recording that repeats forever: each repeat overlaps the last by a couple of seconds and crossfades, so there's no seam or gap */
-function loopS(name, dest, { gain = 1, rate = 1, offset = 0 } = {}) {
+function loopS(name, dest, { gain = 1, rate = 1, offset = 0, seamless = false } = {}) {
   const buf = (SMP.bufs[name] || [])[0]; if (!buf) return () => { };
+  if (seamless) { const s = SND.ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.playbackRate.value = rate; s.connect(out(dest, gain)); s.start(SND.ctx.currentTime + 0.02, (offset * buf.duration) % buf.duration); return () => { try { s.stop(); } catch (e) { } }; }
   const ctx = SND.ctx, bus = out(dest, gain), dur = buf.duration / rate, xf = Math.min(2, dur / 3);
   let alive = true, timer = null, srcs = [];
   const play = (at, from) => {
@@ -10282,36 +10312,128 @@ const REAL = {
   door: t => { ps('creak', t, { rate: 0.9, wet: 0.25 }); ps('dooropen', t + 0.05, { gain: 0.8, wet: 0.2 }); },
   knock: t => { [0, 0.27, 0.54].forEach((o, i) => ps('knock', t + o, { i: 0, gain: i === 2 ? 1 : 0.85, wet: 0.2 })); },
   footsteps: t => { for (let i = 0; i < 6; i++) ps('step', t + i * 0.5, { i, gain: 0.9, wet: 0.15 }); },
-  heartbeat: synthVia((t, bus) => { for (let i = 0; i < 4; i++) { tone(t + i * 0.9, 0.3, { f: 55, f2: 30, peak: 0.9, a: 0.004, dest: bus }); tone(t + i * 0.9 + 0.22, 0.28, { f: 50, f2: 28, peak: 0.6, a: 0.004, dest: bus }); } }, 0.15),
+  heartbeat: t => { ps('heart', t, { wet: 0.12 }); ps('heart', t + 2.62, { wet: 0.12, gain: 0.85 }); },
   coins: t => ps('coins', t, { wet: 0.1 }),
   bell: t => { ps('bell', t, { wet: 0.5 }); ps('bell', t + 2.4, { wet: 0.5, gain: 0.85 }); },
   drums: t => { const p = [0, 0.3, 0.6, 1.2, 1.5, 1.8, 2.4, 2.55, 2.7, 3]; p.forEach((o, i) => { ps('drum', t + o, { i: i % 3, rate: i % 3 ? 1 : 0.7, gain: i % 3 ? 0.75 : 1, wet: 0.35 }); if (!(i % 3)) tone(t + o, 0.5, { f: 65, f2: 40, peak: 0.5, a: 0.004 }); }); },
   horn: synthVia((t, bus) => { tone(t, 2.6, { type: 'sawtooth', f: 146, f2: 152, curve: 'lin', lp: 900, peak: 0.3, a: 0.35, vib: 2.5, vibRate: 5, dest: bus }); tone(t, 2.6, { type: 'sawtooth', f: 219, lp: 1100, peak: 0.1, a: 0.4, vib: 2, dest: bus }); noise(t, 2.6, { type: 'bandpass', f: 1200, q: 2, a: 0.4, peak: 0.04, dest: bus }); }, 0.6),
   fanfare: t => ps('victory', t, { wet: 0.25 }),
   defeat: t => ps('sting', t, { wet: 0.3 }),
-  wolf: synthVia((t, bus) => { tone(t, 2.8, { f: 380, f2: 620, curve: 'lin', vib: 9, vibRate: 5.5, peak: 0.22, a: 0.4, lp: 2500, dest: bus }); noise(t, 2.8, { type: 'bandpass', f: 900, q: 6, a: 0.5, peak: 0.05, dest: bus }); tone(t + 1.6, 1.4, { f: 620, f2: 420, peak: 0.16, a: 0.05, vib: 9, lp: 2500, dest: bus }); }, 0.9),
+  wolf: t => { ps('howl', t, { rate: 0.82, wet: 0.55 }); ps('howl', t + 0.75, { rate: 0.74, gain: 0.55, wet: 0.7 }); },   /* a howl and a second wolf answering further off */
   roar: t => { ps('growl', t, { rate: 0.72, gain: 1, wet: 0.3 }); ps('roar', t + 0.15, { rate: 0.75, gain: 0.7, wet: 0.3 }); tone(t, 2, { type: 'sawtooth', f: 48, f2: 38, lp: 200, peak: 0.35, a: 0.2 }); },
   growl: t => ps('growl', t, { wet: 0.2 }),
   scream: t => ps('wail', t, { wet: 0.5 }),
   initiative: t => { ps('dice', t, { wet: 0.05 }); for (let i = 0; i < 6; i++) ps('drum', t + 0.35 + i * 0.07, { i: 1, gain: 0.4 + i * 0.1, wet: 0.2 }); ps('drum', t + 0.85, { i: 0, rate: 0.7, gain: 1, wet: 0.4 }); },
   zap2: null,
+  unsheathe: t => ps('unsheathe', t, { wet: 0.12 }),
+  potion: t => { ps('uncork', t, { wet: 0.12 }); ps('gulp', t + 0.5, { i: 0, wet: 0.08 }); },
+  goblin: t => { ps('goblin', t, { wet: 0.2 }); ps('goblin', t + R(0.45, 0.7), { rate: R(1.05, 1.2), gain: 0.7, wet: 0.3 }); },
+  zombie: t => ps('zombie', t, { wet: 0.3 }),
+  ogre: t => { ps('stomp', t, { wet: 0.2 }); ps('stomp', t + 0.55, { gain: 0.85, rate: 0.95, wet: 0.2 }); ps('ogre', t + 0.95, { rate: 0.9, wet: 0.3 }); },
+  slime: t => ps('slime', t, { wet: 0.2 }),
+  die: t => ps('die', t, { wet: 0.3 }),
+  shriek: t => ps('shriek', t, { wet: 0.4 }),
+  slam: t => ps('slam', t, { wet: 0.35 }),
+  stonedoor: t => ps('stonedoor', t, { wet: 0.4, rate: 0.95 }),
+  lock: t => { ps('lock', t, { i: 0, wet: 0.1 }); ps('lock', t + 0.45, { i: 1, wet: 0.1 }); },
+  treasure: t => { ps('coins', t, { wet: 0.15 }); ps('gem', t + 0.15, { i: 0, wet: 0.3 }); ps('gem', t + 0.42, { i: 2, wet: 0.3, rate: 1.1 }); },
+  page: t => ps('page', t, { wet: 0.08 }),
+  quake: t => { ps('quake', t, { wet: 0.2 }); tone(t, 6.5, { f: 38, f2: 30, peak: 0.25, a: 0.8 }); },
 };
 const AMB_REAL = {
   fire: dest => [loopS('loop:fire', dest, { gain: 1 })],
   rain: dest => [loopS('loop:rain', dest, { gain: 0.8 }), loopS('loop:rain', dest, { gain: 0.6, rate: 0.93, offset: 0.5 }), loopNoise(dest, 'pink', 'highpass', 1200, 0.08)],
   storm: dest => [loopS('loop:rain', dest, { gain: 0.8 }), loopS('loop:rain', dest, { gain: 0.5, rate: 0.9, offset: 0.4 }), loopS('loop:wind', dest, { gain: 0.6 }), every(dest, () => R(9000, 20000), t => ps('thunder', t, { wet: 0.3, rate: R(0.85, 1.05), dest }))],
   wind: dest => [loopS('loop:wind', dest, { gain: 0.9 }), lfoNoise(dest, 'pink', 300, 900, 0.09, 0.12)],
-  forest: dest => [loopS('loop:crickets', dest, { gain: 1 }), every(dest, () => R(12000, 28000), t => ps('owl', t, { gain: 0.5, wet: 0.5, dest }))],
+  forest: dest => [loopS('loop:crickets', dest, { gain: 1 }), every(dest, () => R(12000, 28000), t => ps('owl', t, { gain: 0.5, wet: 0.5, dest })), every(dest, () => R(45000, 95000), t => ps('howl', t, { rate: 0.78, gain: 0.22, wet: 0.8, dest }))],
+  forestday: dest => [loopS('loop:forestday', dest, { gain: 1 })],
+  river: dest => [loopS('loop:river', dest, { gain: 1 }), loopS('loop:river', dest, { gain: 0.45, rate: 0.94, offset: 0.5 })],
+  swamp: dest => [loopS('loop:swamp', dest, { gain: 1 }), loopS('loop:crickets', dest, { gain: 0.25 }), every(dest, () => R(7000, 18000), t => ps('croak', t, { gain: R(0.3, 0.55), rate: R(0.85, 1.1), wet: 0.4, dest }))],
+  clock: dest => [loopS('loop:clock', dest, { gain: 1, seamless: true })],
+  cauldron: dest => [loopS('loop:cauldron', dest, { gain: 1, seamless: true }), every(dest, () => R(4000, 11000), t => ps('drip', t, { gain: 0.2, rate: R(0.6, 0.8), wet: 0.3, dest }))],
+  creeping: dest => [loopS('loop:creeping', dest, { gain: 1 }), every(dest, () => R(9000, 22000), t => ps('slime', t, { gain: 0.18, rate: R(0.8, 1), wet: 0.6, dest }))],
   cave: dest => { const w = SND.ctx.createGain(); w.gain.value = 0.7; w.connect(reverb()); return [drone(dest, [55, 82.4], 0.06), every(dest, () => R(500, 2200), t => ps('drip', t, { rate: R(0.8, 1.3), gain: R(0.25, 0.6), wet: 0.8, dest }))]; },
-  tavern: dest => [lfoNoise(dest, 'pink', 300, 1200, 0.35, 0.18), lfoNoise(dest, 'pink', 500, 1800, 0.21, 0.1), every(dest, () => R(700, 2600), t => ps('glass', t, { gain: R(0.15, 0.4), rate: R(0.9, 1.15), wet: 0.4, dest })), every(dest, () => R(9000, 20000), t => ps('coins', t, { gain: 0.25, wet: 0.4, dest }))],
+  tavern: dest => [lfoNoise(dest, 'pink', 300, 1200, 0.35, 0.18), lfoNoise(dest, 'pink', 500, 1800, 0.21, 0.1), every(dest, () => R(700, 2600), t => ps('glass', t, { gain: R(0.15, 0.4), rate: R(0.9, 1.15), wet: 0.4, dest })), every(dest, () => R(9000, 20000), t => ps('coins', t, { gain: 0.25, wet: 0.4, dest })), every(dest, () => R(10000, 26000), t => ps('laugh', t, { gain: R(0.2, 0.35), rate: R(0.9, 1.12), wet: 0.45, dest }))],
   dungeon: dest => [drone(dest, [41.2, 61.7, 82.4], 0.1), every(dest, () => R(6000, 15000), t => ps('chain', t, { gain: R(0.2, 0.45), rate: R(0.8, 1), wet: 0.7, dest })), every(dest, () => R(1500, 5000), t => ps('drip', t, { gain: R(0.15, 0.35), rate: R(0.7, 1.1), wet: 0.9, dest }))],
   battle: dest => [lfoNoise(dest, 'pink', 400, 1500, 0.3, 0.12), every(dest, () => R(450, 1600), t => { const k = ['sword', 'sword', 'miss', 'hit', 'arrow'][Math.floor(R(0, 5))]; REAL[k](t); }), every(dest, () => R(6000, 12000), t => REAL.drums(t))],
 };
 /* route the board and roll sounds through the recordings when they've loaded */
-Object.keys(REAL).forEach(k => { if (!REAL[k] || !SFX[k]) return; const synth = SFX[k][1]; SFX[k][1] = t => { if (SMP.state === 'ready') { try { REAL[k](t); return; } catch (e) { } } synth(t); }; });
+Object.keys(REAL).forEach(k => { if (!REAL[k] || !SFX[k]) return; const synth = SFX[k][1]; SFX[k][1] = t => { if (SMP.state === 'ready') { try { REAL[k](t); return; } catch (e) { } } if (REC_ONLY.has(k)) { if (SMP.state !== 'none') loadSamples().then(ok => { if (ok) REAL[k](SND.ctx.currentTime + 0.02); }); return; } synth(t); }; });
 Object.keys(AMB_REAL).forEach(k => { if (!AMB[k]) return; const synth = AMB[k][1]; AMB[k][1] = dest => SMP.state === 'ready' ? AMB_REAL[k](dest) : synth(dest); });
 /* start loading the recordings after the first tap (audio can only start after one) */
 document.addEventListener('pointerdown', () => { if (SMP.state === 'idle' && SND.ctx) loadSamples(); }, { capture: true });
+
+/* ================= Music =================
+   Open-licensed tracks from The Battle for Wesnoth, Flare and OpenClonk (see Music credits), played from files that sit
+   next to the page as snd-music-*.mp3 and streamed through the sound engine, so the master volume covers them on iPhones too.
+   When a track ends the next one in the same mood plays. Like the recordings, music isn't there in the claude.ai version. */
+const MUS_SRC = {
+  wesnoth: ['The Battle for Wesnoth', 'GPL 2.0 or later', 'https://www.gnu.org/licenses/old-licenses/gpl-2.0.html'],
+  flare: ['Flare', 'CC BY-SA 3.0', 'https://creativecommons.org/licenses/by-sa/3.0/'],
+  openclonk: ['OpenClonk', 'CC BY 3.0', 'https://creativecommons.org/licenses/by/3.0/'],
+};
+const MUSIC = [
+  ['battle', 'Battle', [['battle-1', 'Battle Music', 'Aleksi Aubry-Carlson', 'wesnoth'], ['battle-2', 'Battle Theme', 'Brandon Morris / remaxim', 'flare'], ['battle-3', 'Legends of the North', 'Mattias Westlund', 'wesnoth']]],
+  ['walking', 'On the road', [['walking-1', 'Still Another Wanderer', 'Timothy Pinkham', 'wesnoth'], ['walking-2', 'Overworld Theme', 'Brandon Morris / remaxim', 'flare']]],
+  ['tavern', 'Tavern and town', [['tavern-1', 'Over the Northern Mountains', 'Mattias Westlund', 'wesnoth'], ['tavern-2', 'Traveling Minstrels', 'Mattias Westlund', 'wesnoth'], ['tavern-3', 'Town Theme', 'Brandon Morris / remaxim', 'flare']]],
+  ['court', 'Castle and court', [['court-1', 'Return to Wesnoth', 'Mattias Westlund', 'wesnoth'], ['court-2', 'Loyalists', 'Joseph G. Toscano', 'wesnoth']]],
+  ['forest', 'Forest', [['forest-1', 'Silvan Sanctuary', 'Mattias Westlund', 'wesnoth'], ['forest-2', 'Forest Theme', 'Brandon Morris / remaxim', 'flare'], ['forest-3', 'Elvish Theme', 'Doug Kaufman', 'wesnoth']]],
+  ['eerie', 'Dark places', [['eerie-1', 'Into the Shadows', 'Tyler Johnson', 'wesnoth'], ['eerie-2', 'Dungeon Theme', 'Brandon Morris / remaxim', 'flare'], ['eerie-3', 'The Deep Path', 'Gianmarco Leone', 'wesnoth']]],
+  ['ocean', 'At sea', [['ocean-1', 'Offshore', 'K-Pone', 'openclonk'], ['ocean-2', 'Island Dreams', 'K-Pone', 'openclonk'], ['ocean-3', 'Journey’s End', 'Mattias Westlund', 'wesnoth']]],
+];
+const MUS_BY = Object.fromEntries(MUSIC.flatMap(([m, , ts]) => ts.map(([k, n, by, src]) => [k, { k, n, by, src, mood: m }])));
+const MUS = { el: null, gain: null, key: null, vol: (() => { try { const v = parseFloat(localStorage.getItem('cf-mus-vol')); return isNaN(v) ? 0.6 : v; } catch (e) { return 0.6; } })() };
+const musicFile = k => `snd-music-${k}.mp3`;
+const musicHere = () => SMP.state !== 'none' && location.protocol !== 'file:';
+function playMusic(k, vol) {
+  const ctx = audio(); if (!ctx || !MUS_BY[k]) return;
+  if (vol != null) MUS.vol = vol;
+  if (ctx.state !== 'running') ctx.resume().catch(() => { });
+  const old = MUS.el ? { el: MUS.el, gain: MUS.gain } : null;
+  const el = new Audio(); el.preload = 'auto'; el.src = musicFile(k);
+  const g = ctx.createGain(); g.gain.value = 0.0001;
+  try { ctx.createMediaElementSource(el).connect(g); } catch (e) { }
+  g.connect(SND.master);
+  el.addEventListener('ended', () => {
+    if (MUS.el !== el) return;
+    const ts = MUSIC.find(m => m[0] === MUS_BY[k].mood)[2], i = ts.findIndex(t => t[0] === k);
+    playMusic(ts[(i + 1) % ts.length][0]); if (S.role === 'gm') broadcast('amb'); refreshSheets && refreshSheets();
+  });
+  el.addEventListener('error', () => {
+    if (MUS.el !== el) return;
+    toast('That track couldn’t play here. With a signal, play it once and it’s kept for next time.', 3600); stopMusic(); refreshSheets && refreshSheets();
+  });
+  const p = el.play(); if (p && p.catch) p.catch(() => { });
+  g.gain.setTargetAtTime(Math.max(0.0001, MUS.vol), ctx.currentTime, 0.6);
+  MUS.el = el; MUS.gain = g; MUS.key = k;
+  if (old) fadeMusic(old);
+}
+function fadeMusic(o) {
+  const t = SND.ctx.currentTime; o.gain.gain.cancelScheduledValues(t); o.gain.gain.setTargetAtTime(0.0001, t, 0.5);
+  setTimeout(() => { try { o.el.pause(); o.el.removeAttribute('src'); o.el.load(); o.gain.disconnect(); } catch (e) { } }, 2600);
+}
+function stopMusic() { if (!MUS.el) { MUS.key = null; return; } fadeMusic({ el: MUS.el, gain: MUS.gain }); MUS.el = MUS.gain = MUS.key = null; }
+function setMusicVol(v, keep = true) {
+  MUS.vol = v; if (keep) { try { localStorage.setItem('cf-mus-vol', String(v)); } catch (e) { } }
+  if (MUS.gain) MUS.gain.gain.setTargetAtTime(Math.max(0.0001, v), SND.ctx.currentTime, 0.1);
+}
+function musicSection(rec) {
+  const now = MUS.key && MUS_BY[MUS.key], out = [];
+  out.push(h('h2', { class: 'sec' }, h('span', { class: 'grow' }, 'Music'), now ? h('button', { class: 'btn sm', onclick: () => { stopMusic(); broadcast('amb'); fillSheet(rec); } }, 'Stop music') : null));
+  out.push(now ? h('div', { class: 'row nowrap musnow' }, icon('sound'), h('div', { class: 'grow small' }, h('b', null, now.n), ` (${now.by})`),
+    h('input', { type: 'range', min: 0.05, max: 1, step: 0.05, value: MUS.vol, 'aria-label': 'Music volume', style: { flex: '0 0 40%' }, oninput: e => setMusicVol(+e.target.value), onchange: () => broadcast('amb') }))
+    : h('p', { class: 'small muted', style: { marginTop: 0 } }, 'Tap a track to play it. When it ends, the next one in the same mood plays.'));
+  MUSIC.forEach(([, label, ts]) => out.push(h('div', { class: 'padhead' }, label), h('div', { class: 'padgrid' }, ts.map(([k, n]) => { const on = MUS.key === k;
+    return h('button', { class: 'pad fx mus' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', onclick: () => { on ? stopMusic() : playMusic(k); broadcast('amb'); fillSheet(rec); } }, n); }))));
+  out.push(h('button', { class: 'btn ghost sm mt', onclick: openMusicCredits }, 'Music credits'));
+  return out;
+}
+function openMusicCredits() {
+  openSheet('Music credits', () => h('div', null,
+    h('p', { class: 'small muted', style: { marginTop: 0 } }, 'The music comes from three open-source games, and each track keeps its own licence.'),
+    MUSIC.map(([, label, ts]) => [h('div', { class: 'padhead' }, label), h('div', { class: 'list' }, ts.map(([, n, by, src]) => h('div', { class: 'li' }, h('div', { class: 'grow' }, h('div', { class: 't' }, n), h('div', { class: 's' }, `${by}, from ${MUS_SRC[src][0]}. ${MUS_SRC[src][1]}.`)))))]),
+    h('p', { class: 'tiny muted mt' }, 'Licences: ', Object.values(MUS_SRC).map(([g, l, u], i) => [i ? ', ' : '', h('a', { href: u, target: '_blank', rel: 'noopener' }, l), ` (${g})`]), '. Sources: wesnoth.org, flarerpg.org and openclonk.org.')));
+}
 
 /* ================= Printable character sheet =================
    An original, paper-style layout (not a copy of any published sheet) built from the character's live data.
