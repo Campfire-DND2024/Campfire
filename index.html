@@ -4943,8 +4943,12 @@ function workingsSection(c, d) {
 }
 
 /* ================= Change log: every version of Campfire, newest first ================= */
-const APP_VERSION = '6.29';
+const APP_VERSION = '6.30';
 const CHANGELOG = [
+  ['6.30', 'December 2026', [
+    'Homebrew creatures with spellcasting now save in online campaigns. Firebase can’t store a list inside a list, which is how a creature’s spells are kept, so Save creature did nothing. Online campaigns now store those lists in a form Firebase accepts and read them back unchanged.',
+    'If an online campaign ever refuses a change, you now get a message that it wasn’t saved, instead of a button that does nothing.',
+    'Black tokens: with Add token picked, the colour swatches set the colour of new tokens. They start on Ember red, and choosing Ink now gives black tokens instead of red ones. The drawing colour for walls, rooms and the pen is kept separately.']],
   ['6.29', 'December 2026', [
     'Music on the soundboard: 19 tracks in seven moods (Battle, On the road, Tavern and town, Castle and court, Forest, Dark places and At sea) from the open-source games The Battle for Wesnoth, Flare and OpenClonk. Tap a track to play it; picking another crossfades, and when one ends the next in its mood plays. Music has its own volume, plays on players’ phones when you share sounds, and Music credits lists every composer and licence. In the web app each track is kept on the phone the first time it plays.',
     'More recorded sounds on the soundboard, all public-domain recordings that work offline. New effects: Draw a sword, Drink a potion, Goblins, Zombie, Ogre, Slime, Monster dies, Scream, Door slam, Stone door, Lock and key, Treasure, Turn a page and Earthquake. New ambience: Forest by day, River, Swamp, Ticking clock, Bubbling cauldron and Creeping things.',
@@ -8673,7 +8677,7 @@ function renderGMaps(main) {
 }
 function MapEditor(meta0, opts = {}) {
   const PLAYER = !!opts.player;
-  const ed = { id: meta0._id, meta: clone(meta0), data: { cells: {}, strokes: [], labels: [], tokens: [], aoes: [], ter: {}, stamps: [] }, pa: {}, aoeK: 'circle', aoeC: 0, aoeO: 0.35, loaded: false, view: { s: 1, tx: 0, ty: 0 }, tool: 'pan', color: 0, undo: [], redo: [], dirty: false, bg: null, pt: {}, ruler: null, unsubs: [] };
+  const ed = { id: meta0._id, meta: clone(meta0), data: { cells: {}, strokes: [], labels: [], tokens: [], aoes: [], ter: {}, stamps: [] }, pa: {}, aoeK: 'circle', aoeC: 0, aoeO: 0.35, loaded: false, view: { s: 1, tx: 0, ty: 0 }, tool: 'pan', color: 0, tcol: S.tokCol != null ? S.tokCol : 5, undo: [], redo: [], dirty: false, bg: null, pt: {}, ruler: null, unsubs: [] };
   delete ed.meta._id;
   /* where each player-owned token is: players move their own, and everyone sees it live */
   const tokPos = t => { const p = t.uid && ed.pt[t.uid] && ed.pt[t.uid][ed.id] && ed.pt[t.uid][ed.id][t.id]; return p ? { gx: p.gx, gy: p.gy } : { gx: t.gx, gy: t.gy }; };
@@ -8718,14 +8722,14 @@ function MapEditor(meta0, opts = {}) {
     if (selT) {
       const sizes = TOKEN_SIZES.map(z => z[0]), si = sizes.indexOf(tokSz(selT));
       const resize = dlt => { const nsz = sizes[clamp(si + dlt, 0, sizes.length - 1)]; if (nsz === tokSz(selT)) return; pushUndo(); const nz = TOKEN_SIZE[nsz][2], tp = tokPos(selT); Object.assign(selT, { sz: nsz, z: nz, gx: clamp(nz < 1 ? tp.gx : Math.round(tp.gx), 0, ed.meta.cols - nz), gy: clamp(nz < 1 ? tp.gy : Math.round(tp.gy), 0, ed.meta.rows - nz) }); changed(); drawTools(); };
-      selbar.append(h('span', { class: 'selchip' }, (selT.l || 'Token') + ' · ' + TOKEN_SIZE[tokSz(selT)][1]),
+      add(selbar, [h('span', { class: 'selchip' }, (selT.l || 'Token') + ' · ' + TOKEN_SIZE[tokSz(selT)][1]),
         tokCreature(selT) ? h('button', { onclick: () => openTokCreature(selT) }, icon('bestiary'), 'Stat block') : null,
         h('button', { onclick: () => tokenSheet(selT) }, icon('edit'), 'Edit'),
         h('button', { onclick: () => { pushUndo(); ed.data.tokens = ed.data.tokens.filter(t => t !== selT); ed.sel = null; changed(); drawTools(); } }, icon('trash'), 'Remove'),
         h('button', { disabled: si <= 0 ? true : null, onclick: () => resize(-1), 'aria-label': 'Smaller', title: 'Smaller' }, '−'),
         h('button', { disabled: si >= sizes.length - 1 ? true : null, onclick: () => resize(1), 'aria-label': 'Bigger', title: 'Bigger' }, '+'),
         h('button', { 'aria-label': 'Copy', title: 'Copy', onclick: () => { pushUndo(); const tp = tokPos(selT), nt = Object.assign({}, selT, { id: nid(), uid: null, gx: clamp(tp.gx + 1, 0, ed.meta.cols - tokZ(selT)), gy: tp.gy }); ed.data.tokens.push(nt); ed.sel = nt.id; changed(); drawTools(); } }, icon('copy')),
-        h('button', { 'aria-label': 'Deselect', title: 'Deselect', onclick: () => selectTok(null) }, icon('close')));
+        h('button', { 'aria-label': 'Deselect', title: 'Deselect', onclick: () => selectTok(null) }, icon('close'))]);
     }
     tbar.append(h('span', { class: 'sep' }));
     if (ed.tool === 'look') tbar.append(h('span', { class: 'small muted', style: { whiteSpace: 'nowrap', alignSelf: 'center', padding: '0 6px' } }, 'Tap the map to show everyone where to look.'));
@@ -8733,7 +8737,9 @@ function MapEditor(meta0, opts = {}) {
     if (ed.tool === 'pan' && !selT && (ed.data.tokens || []).length) tbar.append(h('span', { class: 'small muted', style: { whiteSpace: 'nowrap', alignSelf: 'center', padding: '0 6px' } }, 'Tap a token to select it, drag to move.'));
     if (ed.tool === 'token') tbar.append(h('select', { class: 'tsize', 'aria-label': 'Size of new tokens', title: 'Size of new tokens', onchange: e => { ed.tokSize = e.target.value; } }, TOKEN_SIZES.map(([k, n]) => h('option', { value: k, selected: (ed.tokSize || 'med') === k ? true : null }, n))), h('span', { class: 'sep' }));
     if (WMAP()) { tbar.append(...wmToolbar(A)); tbar.append(h('span', { class: 'sep' }), h('button', { onclick: undo, disabled: !ed.undo.length, 'aria-label': 'Undo' }, icon('undo'), 'Undo'), h('button', { onclick: redo, disabled: !ed.redo.length, 'aria-label': 'Redo' }, icon('redo'), 'Redo')); return; }
-    MAP_COLORS.forEach(([c, n], i) => tbar.append(h('button', { class: 'sw', style: { background: c }, 'aria-label': n, title: n, 'aria-pressed': ed.color === i ? 'true' : 'false', onclick: () => { ed.color = i; drawTools(); } })));
+    /* with Add token on, the swatches are the colour of new tokens (red until one's picked); otherwise the drawing colour */
+    const tk = ed.tool === 'token', curC = tk ? ed.tcol : ed.color;
+    MAP_COLORS.forEach(([c, n], i) => tbar.append(h('button', { class: 'sw', style: { background: c }, 'aria-label': tk ? n + ' tokens' : n, title: tk ? n + ' tokens' : n, 'aria-pressed': curC === i ? 'true' : 'false', onclick: () => { if (tk) ed.tcol = S.tokCol = i; else ed.color = i; drawTools(); } })));
     tbar.append(h('span', { class: 'sep' }));
     tbar.append(h('button', { onclick: undo, disabled: !ed.undo.length, 'aria-label': 'Undo' }, icon('undo'), 'Undo'), h('button', { onclick: redo, disabled: !ed.redo.length, 'aria-label': 'Redo' }, icon('redo'), 'Redo'));
   }
@@ -9144,7 +9150,7 @@ function MapEditor(meta0, opts = {}) {
       let l = 'A'; for (let i = 0; i < 26; i++) { const ch = String.fromCharCode(65 + i); if (!used.has(ch)) { l = ch; break; } }
       pushUndo();
       const nsz = ed.tokSize || 'med', nz = TOKEN_SIZE[nsz][2], nst = nz < 1 ? 0.5 : 1;
-      const nt = { id: nid(), gx: clamp(Math.floor(c.w.x / CS / nst) * nst - (nz > 1 ? Math.floor((nz - 1) / 2) : 0), 0, ed.meta.cols - nz), gy: clamp(Math.floor(c.w.y / CS / nst) * nst - (nz > 1 ? Math.floor((nz - 1) / 2) : 0), 0, ed.meta.rows - nz), l, c: ed.color === 0 ? 5 : ed.color, sz: nsz, z: nz };
+      const nt = { id: nid(), gx: clamp(Math.floor(c.w.x / CS / nst) * nst - (nz > 1 ? Math.floor((nz - 1) / 2) : 0), 0, ed.meta.cols - nz), gy: clamp(Math.floor(c.w.y / CS / nst) * nst - (nz > 1 ? Math.floor((nz - 1) / 2) : 0), 0, ed.meta.rows - nz), l, c: ed.tcol, sz: nsz, z: nz };
       ed.data.tokens.push(nt); ed.sel = nt.id; changed(); drawTools(); return;
     }
     if (c.type === 'aoe-new') { if (c.aoe.s >= 5) addAoe(c.aoe); else { toast('Drag from the point of origin to set the size and direction.', 2600); draw(); } drawTools(); return; }
@@ -9175,7 +9181,7 @@ function MapEditor(meta0, opts = {}) {
       let l = 'A'; for (let i = 0; i < 26; i++) { const ch = String.fromCharCode(65 + i); if (!used.has(ch)) { l = ch; break; } }
       pushUndo();
       const nsz = ed.tokSize || 'med', nz = TOKEN_SIZE[nsz][2], nst = nz < 1 ? 0.5 : 1;
-      ed.data.tokens.push({ id: nid(), gx: clamp(Math.floor(c.w.x / CS / nst) * nst - (nz > 1 ? Math.floor((nz - 1) / 2) : 0), 0, ed.meta.cols - nz), gy: clamp(Math.floor(c.w.y / CS / nst) * nst - (nz > 1 ? Math.floor((nz - 1) / 2) : 0), 0, ed.meta.rows - nz), l, c: ed.color === 0 ? 5 : ed.color, sz: nsz, z: nz });
+      ed.data.tokens.push({ id: nid(), gx: clamp(Math.floor(c.w.x / CS / nst) * nst - (nz > 1 ? Math.floor((nz - 1) / 2) : 0), 0, ed.meta.cols - nz), gy: clamp(Math.floor(c.w.y / CS / nst) * nst - (nz > 1 ? Math.floor((nz - 1) / 2) : 0), 0, ed.meta.rows - nz), l, c: ed.tcol, sz: nsz, z: nz });
       changed();
     }
   }
@@ -9647,18 +9653,32 @@ function cloudErr(e) {
   const c = e && e.code ? String(e.code).replace(/^firestore\//, '') : '';
   return { code: m[c] || c || 'unavailable', message: (e && e.message) || '' };
 }
+/* Firestore can't keep a list directly inside a list (a homebrew creature's spells are [[id, name, 'At Will'], …]): the SDK
+   throws and the whole document isn't saved. So on the way in each inner list is wrapped as { _cfl: [...] }, and on the way
+   out it's unwrapped. Documents without one pass straight through. */
+const FS_L = '_cfl';
+const fsPlain = v => !!v && typeof v === 'object' && !Array.isArray(v) && (Object.getPrototypeOf(v) === Object.prototype || Object.getPrototypeOf(v) === null);
+const fsWrapped = v => fsPlain(v) && Array.isArray(v[FS_L]) && Object.keys(v).length === 1;
+function fsNested(v, inList) { if (Array.isArray(v)) return inList || v.some(x => fsNested(x, true)); if (fsPlain(v)) { for (const k in v) if (fsNested(v[k], false)) return true; } return false; }
+function fsEnc(v, inList) { if (Array.isArray(v)) { const a = v.map(x => fsEnc(x, true)); return inList ? { [FS_L]: a } : a; } if (fsPlain(v)) { const o = {}; for (const k in v) o[k] = fsEnc(v[k], false); return o; } return v; }
+function fsHasWrapped(v) { if (Array.isArray(v)) return v.some(fsHasWrapped); if (fsPlain(v)) { if (fsWrapped(v)) return true; for (const k in v) if (fsHasWrapped(v[k])) return true; } return false; }
+function fsDec(v) { if (Array.isArray(v)) return v.map(fsDec); if (fsPlain(v)) { if (fsWrapped(v)) return fsDec(v[FS_L]); const o = {}; for (const k in v) o[k] = fsDec(v[k]); return o; } return v; }
+const fsIn = d => fsNested(d, false) ? fsEnc(d, false) : d;
+const fsOut = d => d && fsHasWrapped(d) ? fsDec(d) : d;
 function CloudDB(cid) {
   const root = 'campaigns/' + cid + '/';
-  const dsnap = s => ({ id: s.id, exists: s.exists(), data: () => s.data(), metadata: { hasPendingWrites: s.metadata.hasPendingWrites, fromCache: s.metadata.fromCache } });
+  const dsnap = s => ({ id: s.id, exists: s.exists(), data: () => fsOut(s.data()), metadata: { hasPendingWrites: s.metadata.hasPendingWrites, fromCache: s.metadata.fromCache } });
   const qsnap = s => { const docs = s.docs.map(dsnap); return { docs, size: docs.length, empty: !docs.length, metadata: { hasPendingWrites: s.metadata.hasPendingWrites, fromCache: s.metadata.fromCache } }; };
   const wrap = pr => pr.catch(e => { throw cloudErr(e); });
+  /* the SDK throws straight away for data it won't take: hand that back as a failed write, so it's reported, not lost */
+  const safe = fn => { let pr; try { pr = fn(); } catch (e) { return Promise.reject(cloudErr(e)); } return wrap(pr); };
   const dref = p => {
     const r = fdoc(root + p);
     return {
       id: r.id, path: p,
       get: () => wrap(F().getDoc(r).then(dsnap)),
-      set: d => wrap(F().setDoc(r, d)),
-      update: d => wrap(F().setDoc(r, d, { merge: true })),
+      set: d => safe(() => F().setDoc(r, fsIn(d))),
+      update: d => safe(() => F().setDoc(r, fsIn(d), { merge: true })),
       delete: () => wrap(F().deleteDoc(r)),
       onSnapshot: (next, err) => F().onSnapshot(r, s => next(dsnap(s)), e => err && err(cloudErr(e))),
       collection: c => cref(p + '/' + c),
