@@ -215,6 +215,8 @@ h2.sec .btn{font-family:var(--sans)}
 .stepbox span{flex:1;text-align:center;font-size:1.125rem;font-weight:800;font-variant-numeric:lining-nums tabular-nums}
 .loglist .li,.feed .li{min-height:48px;cursor:default}
 .loglist .tot,.feed .tot{font:800 1.375rem var(--sans);min-width:40px;text-align:right;font-variant-numeric:lining-nums tabular-nums}
+.feed .gmroll .chip{min-height:32px;padding:4px 11px;font-size:12.5px;margin-top:6px}
+.concrow{align-items:center}
 
 /* ===== character sheet ===== */
 .hero{display:flex;gap:14px;align-items:center;margin:2px 0 14px}
@@ -1024,6 +1026,10 @@ div.shoprow{cursor:default}
 .saverow .in.savek{width:auto;min-width:0;flex:0 1 170px;height:34px;padding:0 8px;font-size:14px}
 .saverow .savelab{display:inline-flex;align-items:center;gap:4px}
 .saverow .in.savedc{width:58px;height:34px;padding:0 6px;font-size:14px;text-align:center}
+.areasave{flex-wrap:wrap;align-items:center}
+.areasave .in{width:auto;min-width:0}
+.areasave .savelab{display:inline-flex;align-items:center;gap:6px;font-size:14px}
+.areasave .in.areadc{width:64px;text-align:center}
 .savel{margin-top:2px;font-weight:700}
 .savel.ok{color:var(--sage)}
 .savel.bad{color:var(--red)}
@@ -1158,6 +1164,16 @@ const AB3 = { str: 'STR', dex: 'DEX', con: 'CON', int: 'INT', wis: 'WIS', cha: '
 const SKILLS = [['Acrobatics', 'dex'], ['Animal Handling', 'wis'], ['Arcana', 'int'], ['Athletics', 'str'], ['Deception', 'cha'], ['History', 'int'], ['Insight', 'wis'], ['Intimidation', 'cha'], ['Investigation', 'int'], ['Medicine', 'wis'], ['Nature', 'int'], ['Perception', 'wis'], ['Performance', 'cha'], ['Persuasion', 'cha'], ['Religion', 'int'], ['Sleight of Hand', 'dex'], ['Stealth', 'dex'], ['Survival', 'wis']];
 const SKILL_AB = Object.fromEntries(SKILLS);
 const CONDS = SRD.cond.map(c => c.n);
+/* statuses that aren't SRD conditions but go on characters and creatures the same way. ac and dex change the numbers on
+   creatures; mods change a character's sheet. STATUS_SPELLS: spells that put one on their targets (after a save) */
+const STATUSES = {
+  Slowed: { ac: -2, dex: -2, d: 'From the Slow spell. Speed is halved, −2 to AC and Dexterity saving throws, and no Reactions. On its turns it can take an action or a Bonus Action, not both, and makes only one attack with the Attack action. A spell it casts with a Somatic component has a 25 percent chance to fail. It repeats the Wisdom saving throw at the end of each of its turns, ending the spell on itself on a success.',
+    mods: [{ k: 'ac', v: -2 }, { k: 'savex', a: 'dex', v: -2 }, { k: 'speedMul', v: 0.5 }, { k: 'note', v: 'No Reactions; an action or a Bonus Action each turn, not both; one attack with the Attack action' }] }
+};
+const STATUS_SPELLS = { Slow: ['Slowed'] };
+const ALL_CONDS = CONDS.concat(Object.keys(STATUSES));
+/* conditions that end Concentration */
+const INCAP_CONDS = ['Incapacitated', 'Paralyzed', 'Petrified', 'Stunned', 'Unconscious'];
 const mod = s => Math.floor(((+s || 10) - 10) / 2);
 const sgn = n => (n >= 0 ? '+' : '−') + Math.abs(n);
 const crStr = cr => cr === 0.125 ? '1/8' : cr === 0.25 ? '1/4' : cr === 0.5 ? '1/2' : String(cr);
@@ -1723,6 +1739,7 @@ function showRollCard(r, o = {}) {
   card.addEventListener('click', () => { if (!card.classList.contains('pending')) card.remove(); });
   if (typeof canUseInspiration === 'function' && canUseInspiration(r, o)) card.querySelector('.grow').append(h('div', { class: 'acts' }, h('button', { class: 'btn sm primary', onclick: e => { e.stopPropagation(); card.remove(); rerollWithInspiration(r, o); } }, icon('spark'), 'Reroll with Heroic Inspiration')));
   if (o.kind === 'heal' && !o.applied && typeof giveHealing === 'function' && S.role) card.querySelector('.grow').append(h('div', { class: 'acts' }, h('button', { class: 'btn sm primary', onclick: e => { e.stopPropagation(); card.remove(); giveHealing(r.total, 'heal'); } }, 'Heal someone'), h('button', { class: 'btn sm outline', onclick: e => { e.stopPropagation(); card.remove(); giveHealing(r.total, 'thp'); } }, 'As temporary HP')));
+  if (S.role === 'gm' && !o.quiet && !S.gmRollsShow && typeof gmShareRollAt === 'function') card.querySelector('.grow').append(h('div', { class: 'acts' }, h('button', { class: 'btn sm ghost', onclick: e => { e.stopPropagation(); const b = e.currentTarget; gmShareRollAt(r.at); b.disabled = true; b.textContent = 'Shown to the party'; } }, 'Show the party')));
   if (o.kind === 'dmg' && !o.noCrit && !r.crit && /d/.test(r.raw)) card.querySelector('.grow').append(h('div', { class: 'acts' }, h('button', { class: 'btn sm outline', onclick: e => { e.stopPropagation(); doRoll(r.raw, Object.assign({}, o, { crit: true, label: r.label + ' (critical)' })); } }, 'Roll as critical hit')));
   document.body.append(card);
   clearTimeout(rcTimer); rcTimer = setTimeout(() => { if (!card.classList.contains('pending')) card.remove(); }, o.kind === 'dmg' ? 7000 : 5200);
@@ -1933,6 +1950,20 @@ function cantripDice(sp, charLvl) {
   const mult = 1 + (charLvl >= 5) + (charLvl >= 11) + (charLvl >= 17);
   return (+m[1] * mult) + 'd' + m[2] + m[3];
 }
+/* Concentration on a spell's sheet: whether you (or the creature casting it) are concentrating on it, and a way to start
+   when it's cast without a slot here (from an item, a feat or a cantrip) or to end it */
+function concRow(sp, who, slotCast) {
+  const row = h('div', { class: 'row concrow', style: { marginBottom: '12px', gap: '8px' } }), redo = () => row.replaceWith(concRow(sp, who, slotCast) || h('span'));
+  if (S.role === 'player' && S.char) {
+    if (typeof concKeyFor === 'function' && concKeyFor(sp.n)) row.append(h('span', { class: 'small grow' }, icon('check'), ` You’re concentrating on ${sp.n}.`), h('button', { class: 'btn sm ghost', onclick: () => { endConcentration('You stop concentrating:'); redo(); } }, 'End it'));
+    else if (!slotCast) row.append(h('button', { class: 'btn sm outline', onclick: async () => { if (await okToConcentrate(sp)) { startConcentration(sp, +sp.l || 0); toast(`Concentrating on ${sp.n}`, 2200); redo(); } } }, 'Concentrate on it'));
+  } else if (S.role === 'gm') {
+    const k = gmCaster(who); if (!k) return null;
+    if (k.c.conc === sp.n) row.append(h('span', { class: 'small grow' }, icon('check'), ` ${k.n} is concentrating on ${sp.n}.`), h('button', { class: 'btn sm ghost', onclick: () => { const e = clone(getEnc(k.e._id)), cc = e.list.find(x => x.id === k.c.id); if (cc) { cc.conc = ''; saveEnc(e); toast(`${k.n} stops concentrating on ${sp.n}.`, 2600); redo(); } } }, 'End it'));
+    else row.append(h('button', { class: 'btn sm outline', onclick: async () => { if (await okCasterConc(k, sp)) { setCbConc(k, sp.n); toast(`${k.n} is concentrating on ${sp.n}`, 2400); redo(); } } }, `${k.n} concentrates on it`));
+  }
+  return row.childNodes.length ? row : null;
+}
 function openSpell(sp, ctx = {}) {
   openSheet(sp.n, rec => spellView(sp, ctx, rec), { live: !!ctx.cast });
 }
@@ -2047,6 +2078,8 @@ function spellView(sp, ctx = {}, rec) {
   if (+sp.l === 0 && cantripDice(sp, 1)) { const dd = cantripDice(sp, ctx.charLevel || 1); quick.append(h('span', { class: 'small muted' }, 'Damage'), rollBtn(dd + (sp.dt ? ' ' + sp.dt : ''), dd, { label: sp.n + ': damage', who, kind: 'dmg', noCrit: nc, snd: 'spell', spell: sp.n, dtype: sp.dt || '', typed: sp.dt && DMG_TYPES.includes(sp.dt) ? [{ e: dd, t: sp.dt }] : null }, 'big')); }
   if (quick.childNodes.length) el.append(quick);
   if (S.role === 'player' && typeof spellConds === 'function' && spellConds(sp).length && liveTurn()) el.append(h('button', { class: 'btn sm outline', style: { marginBottom: '12px' }, onclick: () => openCondTargets(sp, Object.assign({ who }, ctx)) }, `Put ${spellConds(sp).join(' or ')} on…`));
+  if (S.role === 'gm' && typeof spellConds === 'function' && spellConds(sp).length && gmTargetEnc()) el.append(h('button', { class: 'btn sm outline', style: { marginBottom: '12px' }, onclick: () => openGmCondTargets(sp, Object.assign({ who }, ctx)) }, `Put ${spellConds(sp).join(' or ')} on…`));
+  if (sp.cc && S.role) { const cr = concRow(sp, who, !!(ctx.cast && +sp.l > 0)); if (cr) el.append(cr); }
   // rolls at any slot level
   const sc = dndScale(sp); let L = Math.max(+sp.l, +ctx.slot || 0);
   const steps = f => Math.max(0, L - (f || (sc && sc.from) || +sp.l));
@@ -2589,17 +2622,19 @@ function spendHitDie(c, d, o) {
     h('div', { class: 'row' }, sizes.map(s => { const left = d.hdPools[s] - ((c.hdUsedBy || {})[s] || 0); return h('button', { class: 'btn grow', disabled: left <= 0, onclick: () => { closeSheet(rec); spend(s); } }, `d${s} (${Math.max(0, left)} left)`); }))));
 }
 function showCondition(n, onRemove) {
-  const cd = SRD.cond.find(x => x.n === n);
+  const cd = SRD.cond.find(x => x.n === n), st = STATUSES[n], fx = typeof EFFECT_PRESETS !== 'undefined' ? EFFECT_PRESETS.find(p => p.n === n) : null;
   openSheet(n, rec => {
-    if (onRemove) add(rec.foot, [h('button', { class: 'btn danger', onclick: () => { onRemove(); closeSheet(rec); } }, 'Remove condition')]);
-    return cd ? richText(cd.d) : h('p', null, 'Custom condition.');
+    if (onRemove) add(rec.foot, [h('button', { class: 'btn danger', onclick: () => { onRemove(); closeSheet(rec); } }, st || fx ? 'Remove it' : 'Remove condition')]);
+    return cd ? richText(cd.d) : st ? h('p', null, st.d)
+      : fx ? h('div', null, h('p', { style: { marginTop: 0 } }, `The ${n} spell${fx.conc ? ', for as long as its caster keeps Concentration' : ''}.`), h('ul', { class: 'small' }, (fx.mods || []).map(m => h('li', null, modLabel(m)))))
+      : h('p', null, 'Custom condition.');
   });
 }
 function pickConditions(cur, onSave) {
   openSheet('Conditions', rec => {
     const st = rec.state; st.sel = st.sel || new Set(cur);
     add(rec.foot, [h('button', { class: 'btn primary', onclick: () => { onSave([...st.sel]); closeSheet(rec); } }, 'Save conditions')]);
-    return h('div', null, h('div', { class: 'chips' }, CONDS.map(n => h('button', { class: 'chip', 'aria-pressed': st.sel.has(n) ? 'true' : 'false', onclick: e => { st.sel.has(n) ? st.sel.delete(n) : st.sel.add(n); e.currentTarget.setAttribute('aria-pressed', st.sel.has(n)); } }, n))),
+    return h('div', null, h('div', { class: 'chips' }, ALL_CONDS.concat([...st.sel].filter(n => !ALL_CONDS.includes(n))).map(n => h('button', { class: 'chip', 'aria-pressed': st.sel.has(n) ? 'true' : 'false', onclick: e => { st.sel.has(n) ? st.sel.delete(n) : st.sel.add(n); e.currentTarget.setAttribute('aria-pressed', st.sel.has(n)); } }, n))),
       h('p', { class: 'small muted mt' }, 'Tap a condition on the sheet to read its rules.'));
   });
 }
@@ -3873,6 +3908,8 @@ function itemMods(c) {
   const exh = clamp(+c.exh || 0, 0, 6); if (exh) { a.d20 -= 2 * exh; a.speed -= 5 * exh; }
   const cond = (c.cond || []).map(x => String(x).toLowerCase());
   if (cond.some(x => /^(grappled|restrained|paralyzed|petrified|unconscious)/.test(x))) a.speed0 = true;
+  /* Slowed (from the Slow spell) changes the sheet the way the Slow effect does, unless that effect is on the sheet already */
+  if (cond.includes('slowed') && !(c.efx || []).some(e => /^Slow\b/.test(e.n || ''))) sources.push(['Slowed', itemFx({ n: 'Slowed', mods: STATUSES.Slowed.mods, _eff: true })]);
   sources.forEach(([nm, f]) => {
     const i = { n: nm };
     if (f.acCond === 'unarmored') a.acNoArmor += f.ac || 0; else a.ac += f.ac || 0;
@@ -4039,6 +4076,7 @@ const COND_SUMMARY = {
   Poisoned: 'Disadvantage on attack rolls and ability checks.',
   Prone: 'Crawl or stand up (half your Speed). Disadvantage on attacks; attacks from within 5 ft have Advantage.',
   Restrained: 'Speed 0. Your attacks and Dexterity saves have Disadvantage; attacks against you have Advantage.',
+  Slowed: 'Slow spell: half Speed, −2 AC and Dexterity saves, no Reactions; an action or a Bonus Action each turn, not both.',
   Stunned: 'Incapacitated; you fail Strength and Dexterity saves; attacks against you have Advantage.',
   Unconscious: 'Incapacitated and Prone, Speed 0, you drop what you hold, fail Strength and Dexterity saves; hits within 5 ft are Critical Hits.'
 };
@@ -4091,7 +4129,7 @@ function addEffect(c, o, eff) {
   const list = (c.efx || []).slice();
   const conc = list.find(e => e.conc);
   if (!eff.ends && S.role === 'player') { const en = effectEnds(ME.id, eff.dur || spellDur(eff.n)); if (en) eff = Object.assign({}, eff, { ends: en }); }
-  const go = () => { if (eff.conc) list.filter(e => e.conc).forEach(endSharedEffect); const keep = eff.conc ? list.filter(e => !e.conc) : list; o.set({ efx: keep.concat([Object.assign({ id: nid(), at: Date.now() }, eff)]) }); toast(`${eff.n} is now applying to your sheet`, 2200); };
+  const go = () => { const keep = eff.conc ? efxAfterConc(list) : list; o.set({ efx: keep.concat([Object.assign({ id: nid(), at: Date.now() }, eff)]) }); toast(`${eff.n} is now applying to your sheet`, 2200); };
   if (eff.conc && conc) confirmSheet('Replace ' + conc.n + '?', `You’re concentrating on ${conc.n}. Concentrating on ${eff.n} ends it.`, 'Replace', false).then(ok => { if (ok) go(); });
   else go();
 }
@@ -4118,7 +4156,7 @@ function editEffect(c, o, id) {
   openSheet('Effect', rec => {
     const e = getE(); if (!e) { closeSheet(rec); return null; }
     rec.titleEl.textContent = e.n;
-    add(rec.foot, [h('button', { class: 'btn danger', onclick: () => { const cur = o.getChar ? o.getChar() : c, ee = (cur.efx || []).find(x => x.id === id); if (ee) endSharedEffect(ee); o.set({ efx: (cur.efx || []).filter(x => x.id !== id) }); closeSheet(rec); } }, 'End effect')]);
+    add(rec.foot, [h('button', { class: 'btn danger', onclick: () => { const cur = o.getChar ? o.getChar() : c, ee = (cur.efx || []).find(x => x.id === id); if (ee) endSharedEffect(ee); o.set({ efx: (cur.efx || []).filter(x => x.id !== id && !(ee && ee.conc && ee.key && x.key === ee.key)) }); closeSheet(rec); } }, 'End effect')]);
     const pseudo = { n: e.n, mods: e.mods || [] };
     return h('div', null,
       h('label', { class: 'pick' }, h('input', { type: 'checkbox', checked: !!e.conc, onchange: ev => { upd({ conc: ev.target.checked }); } }), h('span', null, 'Needs Concentration')),
@@ -4188,16 +4226,20 @@ const SPELL_TARGETS = { 'Cure Wounds': [1, 0], 'Healing Word': [1, 0], 'Mass Cur
   'Protection from Evil and Good': [1, 0], 'See Invisibility': [1, 0], 'Jump': [1, 1], 'Magic Weapon': [1, 0], 'Resistance': [1, 0], 'Guidance': [1, 0], 'False Life': [1, 0], 'Armor of Agathys': [1, 0] };
 const SELF_ONLY = new Set(['False Life', 'Armor of Agathys', 'Shield', 'Blur', 'Mirror Image', 'Divine Favor', 'Expeditious Retreat', 'Fire Shield', "Hunter's Mark", 'Hex']);
 function maxTargets(n, lvl, base) { const t = SPELL_TARGETS[n]; return t ? t[0] + t[1] * Math.max(0, lvl - base) : 1; }
-/* everyone who can be targeted: you and the party (players), or the player characters (GM) */
-function partyTargets() {
-  if (S.role === 'gm') return Object.entries(S.chars || {}).filter(([u, c]) => c && c.name && !isAway(u)).map(([uid, c]) => ({ uid, n: c.name, hp: c.hp }));
+/* the GM's fight for targets: the one running, or the one that's open */
+const gmTargetEnc = () => (typeof runningEnc === 'function' && runningEnc()) || (S.encOpen && typeof getEnc === 'function' && getEnc(S.encOpen)) || null;
+/* everyone who can be targeted: you and the party (players), or the player characters (GM). With o.creatures the GM also
+   gets the creatures in the fight (uid 'cb:<id>'), for a creature's healing and other spells */
+function partyTargets(o = {}) {
+  if (S.role === 'gm') { const pcs = Object.entries(S.chars || {}).filter(([u, c]) => c && c.name && !isAway(u)).map(([uid, c]) => ({ uid, n: c.name, hp: c.hp })), e = o.creatures ? gmTargetEnc() : null;
+    return e ? pcs.concat(e.list.filter(c => c.k !== 'pc').map(c => { const v = cbView(c); return { uid: 'cb:' + c.id, n: v.n, hp: { cur: v.hp, max: v.max, tmp: v.tmp || 0 }, cb: true }; })) : pcs; }
   const out = S.char ? [{ uid: ME.id, n: S.char.name || 'You', me: true, hp: S.char.hp }] : [];
   Object.entries(S.party || {}).forEach(([u, p]) => { if (u !== ME.id && p && p.name && !isAway(u)) out.push({ uid: u, n: p.name, tier: p.hp ? (p.hp.tier != null ? p.hp.tier : hpTier(p.hp.cur || 0, p.hp.max || 0)) : 0 }); });
   return out;
 }
 /* o (optional): ok(n) names the button, line(t) replaces the hit points line, ask: true asks even when there's only one character */
 function pickTargets(title, max, done, sub, o = {}) {
-  const all = partyTargets();
+  const all = partyTargets(o);
   if (!all.length) { toast('No characters to choose from yet.'); return; }
   if (all.length === 1 && !o.ask) { done([all[0].uid]); return; }
   openSheet(title, rec => {
@@ -4205,9 +4247,9 @@ function pickTargets(title, max, done, sub, o = {}) {
     add(rec.foot, [h('button', { class: 'btn primary', disabled: st.sel.size ? null : true, onclick: () => { closeSheet(rec); done([...st.sel]); } }, st.sel.size ? (o.ok ? o.ok(st.sel.size) : `Apply to ${st.sel.size}`) : (o.ok ? 'Choose who' : 'Choose targets'))]);
     return h('div', null, sub ? h('p', { class: 'small muted', style: { marginTop: 0 } }, sub) : null,
       o.ok ? null : h('p', { class: 'tiny muted', style: { marginTop: 0 } }, max > 1 ? `Up to ${max} targets.` : 'One target.'),
-      h('div', { class: 'list' }, all.map(t => h('label', { class: 'li' },
+      h('div', { class: 'list' }, all.map((t, i) => [t.cb && !(all[i - 1] || {}).cb ? h('div', { class: 'lbl', style: { margin: '10px 0 2px' } }, i ? 'Creatures in the fight' : 'Creatures') : null, h('label', { class: 'li' },
         h('input', { type: max === 1 ? 'radio' : 'checkbox', name: 'tgt', checked: st.sel.has(t.uid), onchange: e => { if (max === 1) st.sel = new Set([t.uid]); else if (e.target.checked) { if (st.sel.size >= max) { e.target.checked = false; toast(`Up to ${max} targets.`); return; } st.sel.add(t.uid); } else st.sel.delete(t.uid); fillSheet(rec); } }),
-        h('div', { class: 'grow' }, h('div', { class: 't' }, t.n + (t.me ? ' (you)' : '')), o.line ? h('div', { class: 's' }, o.line(t)) : t.hp && (t.me || S.role === 'gm') ? h('div', { class: 's' }, `${t.hp.cur || 0} / ${t.hp.max || 0} HP${t.hp.tmp ? ', +' + t.hp.tmp + ' temp' : ''}`) : h('div', { class: 's' }, (HP_TIERS[t.tier || 0] || [''])[0]))))));
+        h('div', { class: 'grow' }, h('div', { class: 't' }, t.n + (t.me ? ' (you)' : '')), o.line ? h('div', { class: 's' }, o.line(t)) : t.hp && (t.me || S.role === 'gm') ? h('div', { class: 's' }, `${t.hp.cur || 0} / ${t.hp.max || 0} HP${t.hp.tmp ? ', +' + t.hp.tmp + ' temp' : ''}`) : h('div', { class: 's' }, (HP_TIERS[t.tier || 0] || [''])[0])))])));
   });
 }
 /* what an aid message does to a character */
@@ -4234,9 +4276,32 @@ function aidText(a, who) {
   return (who ? who + ': ' : '') + parts.join(', ');
 }
 function applyAid(uid, a) {
+  if (S.role === 'gm' && /^cb:/.test(uid)) { applyCbAid(uid.slice(3), a); return; }
   if (S.role === 'gm') { const c = S.chars[uid]; if (c) gmSetChar(uid, aidPatch(c, a)); return; }
   if (uid === ME.id) { if (S.char) setChar(aidPatch(S.char, a)); return; }
   writeDoc('insp/' + uid, { aid: { [nid()]: Object.assign({ from: (S.char && S.char.name) || 'A friend', at: Date.now() }, a) } }, 'update');
+}
+/* healing, temporary hit points and spells on a creature in a fight (the GM). A spell's effect shows as a status on it,
+   which goes when the caster's Concentration ends */
+function applyCbAid(cid, a) {
+  const e0 = (S.encs || []).find(x => x.list.some(c => c.id === cid)); if (!e0) return;
+  const e = clone(e0), cc = e.list.find(c => c.id === cid);
+  if (a.heal) cbSetHp(cc, Math.min(+cc.max || 0, Math.max(0, +cc.hp || 0) + a.heal), { heal: a.heal });
+  if (a.thp) cc.tmp = Math.max(+cc.tmp || 0, a.thp);
+  if (a.efx) { const n = a.efx.n; cc.cond = [...new Set((cc.cond || []).concat([n]))]; if (a.efx.key) cc.cby = (cc.cby || []).filter(b => b.n !== n).concat([{ n, key: a.efx.key, by: a.efx.from || 'gm' }]); }
+  if (a.efxEnd) { const gone = (cc.cby || []).filter(b => b.key === a.efxEnd); cc.cby = (cc.cby || []).filter(b => b.key !== a.efxEnd); const still = new Set(cc.cby.map(b => b.n)); cc.cond = (cc.cond || []).filter(n => !gone.some(b => b.n === n) || still.has(n)); }
+  saveEnc(e);
+}
+/* the creature casting a spell, from the name its stat block was opened with */
+function gmCaster(who) { const e = S.role === 'gm' ? gmTargetEnc() : null; if (!e || !who) return null; const c = e.list.find(x => x.k !== 'pc' && cbView(x).n === who); return c ? { e, c, n: cbView(c).n } : null; }
+function okCasterConc(caster, sp) { if (!caster || !caster.c.conc) return Promise.resolve(true); return confirmSheet(`Stop ${caster.n} concentrating on ${caster.c.conc}?`, `${sp.n} needs its Concentration, so ${caster.c.conc} ends, and what it did to anyone ends with it.`, `Cast ${sp.n}`, false); }
+/* the creature starts concentrating: returns the key that what the spell does carries (see saveEnc for the ending) */
+function setCbConc(caster, name) { const e0 = getEnc(caster.e._id), e = e0 && clone(e0), cc = e && e.list.find(x => x.id === caster.c.id); if (!cc) return null; cc.conc = name; cc.ckey = nid(); saveEnc(e); return cc.ckey; }
+/* the effects left once Concentration ends: it ends for everyone it was given to, and your own copy goes with it */
+function efxAfterConc(efx) {
+  const ending = (efx || []).filter(e => e.conc); ending.forEach(endSharedEffect);
+  const keys = new Set(ending.map(e => e.key).filter(Boolean));
+  return (efx || []).filter(e => !e.conc && !(e.key && keys.has(e.key)));
 }
 /* incoming aid from other players */
 function receiveAid(map) {
@@ -4249,40 +4314,46 @@ function receiveAid(map) {
 }
 /* heal or give temporary hit points to chosen targets (from a roll, a spell, a potion or Lay on Hands) */
 function giveHealing(amount, kind, title, max = 6) {
+  const tg = { creatures: true };
   pickTargets(title || (kind === 'thp' ? `Give ${amount} temporary hit points` : `Heal ${amount} hit points`), max, uids => {
+    const names = uids.map(u => (partyTargets(tg).find(t => t.uid === u) || {}).n || 'someone');
     uids.forEach(u => applyAid(u, kind === 'thp' ? { thp: amount } : { heal: amount }));
-    const names = uids.map(u => (partyTargets().find(t => t.uid === u) || {}).n || 'someone');
     toast(`${kind === 'thp' ? amount + ' temporary hit points' : amount + ' hit points'} to ${names.join(', ')}`, 3200);
-  });
+  }, '', tg);
 }
-/* casting a healing, temporary-HP or buff spell on targets */
-function castOnTargets(sp, L, ctx) {
+/* casting a healing, temporary-HP or buff spell on targets. A spell that needs Concentration asks first if you're already
+   concentrating (that spell and what it did end), then becomes what you concentrate on; your own copy of its effect is part
+   of that, and the people you cast it on lose theirs when it ends. The GM casts for a creature the same way. */
+async function castOnTargets(sp, L, ctx) {
   if (typeof CURSE_SPELLS !== 'undefined' && CURSE_SPELLS[sp.n] && S.role === 'player') { castMark(sp.n, L, ctx); return; }
   const name = sp.n, base = +sp.l || 0, mx = SELF_ONLY.has(name) ? 1 : maxTargets(name, L, base);
   const sc = typeof dndScale === 'function' ? dndScale(sp) : null;
   const preset = (typeof EFFECT_PRESETS !== 'undefined' ? EFFECT_PRESETS : []).find(p => p.n === name);
+  const conc = !!(sp.cc || (preset && preset.conc)), mine = conc && S.role === 'player' && !!S.char, caster = conc ? gmCaster(ctx.who) : null, tg = { creatures: true };
+  if (mine && !(await okToConcentrate(sp))) return;
+  if (caster && !(await okCasterConc(caster, sp))) return;
   const go = uids => {
     const who = ctx.who || (S.char && S.char.name) || '';
-    if (sc && sc.heal) { const r = doRoll(healAt(sc.heal, L, ctx.mod), { label: `${name} (level ${L}): healing`, who, kind: 'heal', applied: true, noCrit: true, snd: 'heal' }); if (r) uids.forEach(u => applyAid(u, { heal: r.total })); }
-    else if (sc && sc.temp) { const r = doRoll(diceAt(sc.temp.base, sc.temp.per, sc.temp.per ? Math.max(0, L - sc.from) : 0), { label: `${name} (level ${L}): temporary hit points`, who, kind: 'heal', applied: true, noCrit: true, snd: 'heal' }); if (r) uids.forEach(u => applyAid(u, { thp: r.total })); }
+    const names = uids.map(u => (partyTargets(tg).find(t => t.uid === u) || {}).n || 'someone');
+    let key = `${name}|${ME.id}|${Date.now()}`, eff = null;
     if (preset) {
-      const key = `${name}|${ME.id}|${Date.now()}`;
       let mods = presetMods(preset, S.char || {});
       if (name === 'Aid') mods = [{ k: 'hp', v: 5 * Math.max(1, L - 1) }];
       if (name === 'Magic Weapon') { const b = L >= 6 ? 3 : L >= 3 ? 2 : 1; mods = [{ k: 'watk', v: b }, { k: 'wdmg', v: b }]; }
       const ends = S.role === 'player' ? effectEnds(ME.id, preset.dur || spellDur(name)) : null;
-      const eff = Object.assign({ n: name, mods, dur: preset.dur || '', from: who, key }, ends ? { ends } : {});
-      uids.forEach(u => applyAid(u, { efx: Object.assign({}, eff, { conc: u === ME.id && !!preset.conc }) }));
-      if (preset.conc && S.char && !uids.includes(ME.id)) setChar({ efx: (S.char.efx || []).filter(e => !e.conc).concat([Object.assign({ id: nid(), n: `Concentrating on ${name}`, conc: true, key, targets: uids, mods: [], at: Date.now() }, ends ? { ends } : {})]) });
-      else if (preset.conc && S.char) setChar({ efx: (S.char.efx || []).map(e => e.key === key ? Object.assign({}, e, { targets: uids }) : e) });
+      eff = Object.assign({ n: name, mods, dur: preset.dur || '', from: who }, ends ? { ends } : {});
     }
-    const names = uids.map(u => (partyTargets().find(t => t.uid === u) || {}).n || 'someone');
+    if (mine) { const ce = startConcentration(sp, L, { targets: uids.filter(u => u !== ME.id), self: eff && uids.includes(ME.id) ? eff : null }); if (ce) key = ce.key; }
+    if (caster) key = setCbConc(caster, name) || key;
+    if (sc && sc.heal) { const r = doRoll(healAt(sc.heal, L, ctx.mod), { label: `${name} (level ${L}): healing`, who, kind: 'heal', applied: true, noCrit: true, snd: 'heal' }); if (r) uids.forEach(u => applyAid(u, { heal: r.total })); }
+    else if (sc && sc.temp) { const r = doRoll(diceAt(sc.temp.base, sc.temp.per, sc.temp.per ? Math.max(0, L - sc.from) : 0), { label: `${name} (level ${L}): temporary hit points`, who, kind: 'heal', applied: true, noCrit: true, snd: 'heal' }); if (r) uids.forEach(u => applyAid(u, { thp: r.total })); }
+    if (eff) uids.forEach(u => { if (mine && u === ME.id) return; applyAid(u, { efx: Object.assign({}, eff, { key }) }); });
     toast(`${name} on ${names.join(', ')}`, 2600);
   };
   if (SELF_ONLY.has(name) || S.role !== 'gm' && partyTargets().length === 1) { go([ME.id]); return; }
-  pickTargets(`${name}: choose targets`, mx, go, preset && preset.conc ? 'Needs your Concentration: ending it ends it for everyone.' : '');
+  pickTargets(`${name}: choose targets`, mx, go, conc ? (S.role === 'gm' ? (caster ? `Needs ${caster.n}’s Concentration: ending it ends it for everyone.` : 'Needs its caster’s Concentration.') : 'Needs your Concentration: ending it ends it for everyone.') : '', tg);
 }
-const spellTargetable = sp => { const sc = typeof dndScale === 'function' ? dndScale(sp) : null; return !!((sc && (sc.heal || sc.temp)) || (typeof EFFECT_PRESETS !== 'undefined' && EFFECT_PRESETS.some(p => p.n === sp.n))); };
+const spellTargetable = sp => { if (STATUS_SPELLS[sp.n]) return false; const sc = typeof dndScale === 'function' ? dndScale(sp) : null; return !!((sc && (sc.heal || sc.temp)) || (typeof EFFECT_PRESETS !== 'undefined' && EFFECT_PRESETS.some(p => p.n === sp.n))); };
 /* when a concentration effect you cast ends, it ends for everyone you gave it to */
 function endSharedEffect(e) { (e.targets || []).forEach(u => { if (u !== ME.id) applyAid(u, { efxEnd: e.key }); }); if (e.mark && e.mark.t && typeof sendMark === 'function') sendMark(e.mark, true);
   if (e.conc && e.sp && e.key && S.role === 'player' && ME.id) writeDoc('initres/' + ME.id, { condEnd: { [e.key]: Date.now() } }, 'update'); }
@@ -4943,8 +5014,18 @@ function workingsSection(c, d) {
 }
 
 /* ================= Change log: every version of Campfire, newest first ================= */
-const APP_VERSION = '6.30';
+const APP_VERSION = '6.32';
 const CHANGELOG = [
+  ['6.32', 'December 2026', [
+    'A player’s save spell prompts the Game Master: the damage card leads with Roll the Dexterity save (or Roll 3 saves), one tap for every creature, then Apply with the damage worked out (half or none for those who saved). A toast says so if you’re on another tab.',
+    'Save cantrips cast from the Spells tab (Sacred Flame, Acid Splash, Vicious Mockery…), and a readied cantrip when it’s released, now send their saving throw with the damage, as spells cast from their own page already did.',
+    'Area damage rolls saves: pick the save and its DC, tap Roll saves, and each creature’s result marks who saved (Paralyzed or Stunned creatures fail Strength and Dexterity saves).']],
+  ['6.31', 'December 2026', [
+    'A creature’s spells reach other creatures: the Game Master casting a creature’s healing or buff spell (Cure Wounds, Bless, Shield of Faith…) can pick creatures in the fight as well as the party. A spell like Hold Person has a Put … on button for the Game Master too, with the same card for saves.',
+    'Creatures concentrate: a creature casting a Concentration spell from its stat block concentrates on it. When its Concentration ends (a lost save, 0 hit points, Incapacitated, another spell, or it’s removed), what the spell did ends for everyone it was on.',
+    'The Game Master’s rolls are kept on the Game Master’s campfire, for the Game Master only. Show any one to the party from the list or the roll card, or turn on Show my rolls to the party.',
+    'Slowed: a new status from the Slow spell (−2 AC and Dexterity saves, half Speed, no Reactions). On a character it changes the sheet; on a creature its AC and Dexterity saves. A player casting Slow picks creatures, and the Game Master rolls their Wisdom saves.',
+    'Concentration: every Concentration spell you cast now takes your Concentration, including Bless, Shield of Faith, Haste and other spells you cast on the party, and spells cast without a slot (Concentrate on it on the spell). A second one asks first; saying yes ends the first, and what it did ends for everyone it was on. Being Incapacitated, Paralyzed, Petrified, Stunned or Unconscious ends it too.']],
   ['6.30', 'December 2026', [
     'Homebrew creatures with spellcasting now save in online campaigns. Firebase can’t store a list inside a list, which is how a creature’s spells are kept, so Save creature did nothing. Online campaigns now store those lists in a form Firebase accepts and read them back unchanged.',
     'If an online campaign ever refuses a change, you now get a message that it wasn’t saved, instead of a button that does nothing.',
@@ -6630,7 +6711,7 @@ function enter(role) {
   if (CAP.local && role === 'player') ME.id = (S.seat || 1) === 1 ? 'local-player' : 'local-player-' + S.seat;
   S.role = role;
   S.tab = role === 'gm' ? 'party' : 'sheet';
-  if (role === 'gm') { rollHook = null; setupGM(); } else { rollHook = broadcastRoll; setupPlayer(); }
+  if (role === 'gm') { rollHook = gmRecordRoll; setupGM(); } else { rollHook = broadcastRoll; setupPlayer(); }
   renderShell();
 }
 function leave() {
@@ -6745,7 +6826,7 @@ function openDiceTray() {
     if (st.die === 20) body.append(h('div', { class: 'mt' }, h('div', { class: 'lbl', style: { marginBottom: '6px' } }, 'Next d20 roll'), h('div', { class: 'seg', role: 'group', 'aria-label': 'Advantage' }, [[0, 'Normal'], [1, 'Advantage'], [-1, 'Disadvantage']].map(([v, l]) => h('button', { 'aria-pressed': ADV === v ? 'true' : 'false', onclick: () => { ADV = v; renderAdvPill(); re(); } }, l)))));
     add(rec.foot, [h('button', { class: 'btn primary', style: { minHeight: '56px', fontSize: '18px' }, onclick: () => doRoll(ex, { label: ex.replace(/\+/g, ' + ').replace(/-/g, ' − ') }) }, 'Roll ' + ex.replace(/-/g, '−'))]);
     let feed = ROLLLOG.slice(0, 20).map(r => ({ who: r.who || 'You', what: r.label + (r.label.replace(/\s/g, '') !== r.expr.replace(/\s/g, '') ? ', ' + r.expr : ''), t: r.total, at: r.at, d: r.d20 }));
-    if (S.role === 'gm') Object.entries(S.rolls || {}).forEach(([uid, rr]) => (rr.log || []).forEach(x => feed.push({ who: (S.chars[uid] && S.chars[uid].name) || rr.c || 'Player', what: x.l, t: x.t, at: x.at, d: x.d })));
+    if (S.role === 'gm') Object.entries(S.rolls || {}).forEach(([uid, rr]) => uid !== ME.id && (rr.log || []).forEach(x => feed.push({ who: (S.chars[uid] && S.chars[uid].name) || rr.c || 'Player', what: x.l, t: x.t, at: x.at, d: x.d })));
     feed = feed.sort((a, b) => b.at - a.at).slice(0, 25);
     body.append(h('h2', { class: 'sec' }, S.role === 'gm' ? 'Around the fire' : 'Your rolls'));
     body.append(feed.length ? h('ol', { class: 'list loglist', style: { listStyle: 'none', margin: 0, padding: 0 } }, feed.map(f => h('li', { class: 'li' }, h('span', { class: 'monogram', style: { width: '32px', height: '32px', fontSize: '14px' } }, initials(f.who)), h('div', { class: 'grow' }, h('div', { class: 't', style: { fontSize: '14.5px' } }, f.who), h('div', { class: 's' }, f.what), h('div', { class: 'tiny muted' }, rollTime(f.at))), h('div', { class: 'tot', style: { color: f.d === 20 ? 'var(--ember)' : f.d === 1 ? 'var(--faint)' : '' } }, String(f.t))))) : h('p', { class: 'muted small' }, 'Rolls from this session appear here.'));
@@ -6816,12 +6897,14 @@ function setupPlayer() {
   sub(DB.collection('library'), s => { S.library = docsOf(s); refresh(); });
   S.party = {}; S.prolls = {}; S.liveMaps = []; S.firstTab = true;
   sub(DB.doc('characters/' + me + '/data/wild'), s => { S.wildT = s.exists ? s.data() : null; if (S.char && wildOn(S.char)) refresh(); });
-  let lastHp = null, lastXp = null, lastLv = null;
+  let lastHp = null, lastXp = null, lastLv = null, lastIncap = null;
   sub(DB.doc('characters/' + me), s => {
     S.char = s.exists ? s.data() : null; S.charLoaded = true;
     /* damage taken while concentrating asks for a Constitution save */
     if (S.char) { const xp = xpOf(S.char), lv = lvlOf(S.char); if (lastXp != null && lv === lastLv && xp > lastXp && advMode() === 'xp') toast(`+${fmtN(xp - lastXp)} XP`, 2600); lastXp = xp; lastLv = lv; setTimeout(maybeLevelPrompt, 900); }
     if (S.char && S.char.hp) { const now = (+S.char.hp.cur || 0) + (+S.char.hp.tmp || 0); if (lastHp != null && now < lastHp) { const dmg = lastHp - now; setTimeout(() => concentrationCheck(dmg), 300); } lastHp = now; } else lastHp = null;
+    /* Incapacitated (or Paralyzed, Petrified, Stunned, Unconscious) ends Concentration */
+    if (S.char) { const inc = (S.char.cond || []).find(n => INCAP_CONDS.includes(String(n).replace(/\s+\d+$/, ''))) || ''; if (lastIncap === '' && inc && (S.char.efx || []).some(e => e.conc)) setTimeout(() => endConcentration(`You’re ${inc}, so your Concentration breaks:`), 300); lastIncap = inc; } else lastIncap = null;
     if (S.firstTab) { S.firstTab = false; if (S.char && S.tab === 'sheet') { S.tab = 'camp'; renderTop(); } }
     publishParty(); refresh();
   });
@@ -7190,7 +7273,7 @@ function renderPSpells() {
     byL[l].sort((a, b) => a[0].n.localeCompare(b[0].n)).forEach(([sp, s]) => ul.append(h('div', { class: 'li', role: 'button', tabindex: 0, 'data-sp': (sp.n + ' ' + sp.s).toLowerCase(), onclick: () => openSpell(sp, s && s.ab ? { atk: d.pb + d.m[s.ab], dc: 8 + d.pb + d.m[s.ab], mod: d.m[s.ab], charLevel: d.lvl, cast: castCtx } : { atk: d.satk != null ? d.satk : null, dc: d.sdc, mod: spellModFor(S.char, d, sp), charLevel: d.lvl, cast: castCtx }) },
       s.g ? h('span', { class: 'prep on', title: 'Always prepared', 'aria-label': 'Always prepared' }, icon('check')) : l > 0 ? h('button', { class: 'prep' + (s.p ? ' on' : ''), 'aria-label': s.p ? 'Prepared' : 'Not prepared', onclick: e => { e.stopPropagation(); setChar({ spells: { list: own.map(x => x.i === s.i ? Object.assign({}, x, { p: !x.p }) : x) } }); } }, s.p ? icon('check') : null) : h('span', { class: 'prep on', style: { opacity: .35 } }, icon('check')),
       h('div', { class: 'grow' }, h('div', { class: 't' }, sp.n, sp.cc ? h('span', { class: 'tag' }, 'C') : null, sp.rt ? h('span', { class: 'tag' }, 'R') : null, s.g ? h('span', { class: 'tag', style: { borderColor: 'var(--ember-line)', color: 'var(--ember)' } }, 'Granted') : null), h('div', { class: 's' }, s.g ? `${sp.s} · always prepared, from ${s.g}` : `${sp.s} · ${sp.ct}, ${sp.r}`)),
-      cantripDice(sp, d.lvl) ? rollBtn(cantripDice(sp, d.lvl), cantripDice(sp, d.lvl), { label: sp.n + ': damage', kind: 'dmg' }) : null)));
+      cantripDice(sp, d.lvl) ? rollBtn(cantripDice(sp, d.lvl), cantripDice(sp, d.lvl), { label: sp.n + ': damage', who: S.char.name, kind: 'dmg', noCrit: !sp.at, snd: 'spell', spell: sp.n, dtype: sp.dt || '' }) : null)));
     grp.append(ul);
   });
   return root;
@@ -7686,14 +7769,16 @@ function setupGM() {
   sub(DB.collection('rolls'), s => {
     S.rolls = mapOf(s);
     let newest = null;
-    Object.entries(S.rolls).forEach(([uid, r]) => (r.log || []).forEach(x => { if (x.at > S.rollSeenAt && (!newest || x.at > newest.at)) newest = Object.assign({ uid, c: r.c }, x); }));
+    Object.entries(S.rolls).forEach(([uid, r]) => { if (uid !== ME.id) (r.log || []).forEach(x => { if (x.at > S.rollSeenAt && (!newest || x.at > newest.at)) newest = Object.assign({ uid, c: r.c }, x); }); });
     if (newest) { S.rollSeenAt = newest.at; toast(`${newest.c || 'A player'} rolled ${newest.t} for ${newest.l}${newest.d === 20 ? ' (natural 20)' : newest.d === 1 ? ' (natural 1)' : ''}`, 3200); }
     refresh();
   });
   sub(DB.collection('dm'), s => { S.threads = mapOf(s); refresh(); });
   sub(DB.doc('gm/packs'), s => { S.packs = (s.exists && s.data()) || {}; });
   sub(DB.doc('gm/bestiary'), s => { const d = (s.exists && s.data()) || {}; S.best = { art: Object.assign({}, d.art), notes: Object.assign({}, d.notes) }; refresh(); });
-  sub(DB.collection('gm/meta/encounters'), s => { S.encs = docsOf(s); setTimeout(applyInitResponses); refresh(); });
+  S.gmRolls = []; S.gmRollsShow = false;
+  sub(DB.doc('gm/rolls'), s => { const d = (s.exists && s.data()) || {}; S.gmRolls = Array.isArray(d.log) ? d.log : []; S.gmRollsShow = !!d.show; refresh(); });
+  sub(DB.collection('gm/meta/encounters'), s => { S.encs = docsOf(s); S.ckeysLive = liveCkeys(); setTimeout(applyInitResponses); refresh(); });
   sub(DB.collection('gm/meta/maps'), s => { S.maps = docsOf(s); if (!S.mapEd) refresh(); });
   sub(DB.collection('gm/meta/handouts'), s => { S.hlib = docsOf(s); refresh(); });
   sub(DB.collection('gm/meta/custom'), s => { S.custom = docsOf(s); refresh(); });
@@ -7781,11 +7866,18 @@ function renderGParty() {
     });
   }
   const feed = [];
-  Object.entries(S.rolls).forEach(([uid, r]) => (r.log || []).forEach(x => feed.push(Object.assign({ uid, c: (S.chars[uid] && S.chars[uid].name) || r.c }, x))));
+  Object.entries(S.rolls).forEach(([uid, r]) => { if (uid !== ME.id) (r.log || []).forEach(x => feed.push(Object.assign({ uid, c: (S.chars[uid] && S.chars[uid].name) || r.c }, x))); });
+  (S.gmRolls || []).forEach(x => feed.push(Object.assign({ gm: true, c: x.w || 'You' }, x)));
   feed.sort((a, b) => b.at - a.at);
-  root.append(h('h2', { class: 'sec' }, 'Around the fire'));
-  if (!feed.length) root.append(h('p', { class: 'muted small' }, 'Every roll your players make shows up here as it happens.'));
-  else root.append(h('ol', { class: 'list feed', style: { listStyle: 'none', margin: 0, padding: 0 } }, feed.slice(0, 25).map(x => h('li', { class: 'li' }, h('span', { class: 'monogram', style: { width: '32px', height: '32px', fontSize: '14px' } }, initials(x.c || 'P')), h('div', { class: 'grow' }, h('div', { class: 't', style: { fontSize: '14.5px' } }, x.c || 'Player'), h('div', { class: 's' }, `${x.l}, ${x.e}${x.a ? (x.a > 0 ? ', advantage' : ', disadvantage') : ''}`), h('div', { class: 'tiny muted' }, rollTime(x.at))), h('div', { class: 'tot', style: { color: x.d === 20 ? 'var(--ember)' : x.d === 1 ? 'var(--faint)' : '' } }, String(x.t))))));
+  root.append(h('div', { class: 'row', style: { alignItems: 'baseline' } }, h('h2', { class: 'sec grow' }, 'Around the fire'),
+    h('button', { class: 'chip', 'aria-pressed': S.gmRollsShow ? 'true' : 'false', title: 'Your rolls stay on your screen unless you show them', onclick: () => gmShowRollsDefault(!S.gmRollsShow) }, S.gmRollsShow ? 'Showing my rolls to the party' : 'Show my rolls to the party')));
+  if (!feed.length) root.append(h('p', { class: 'muted small' }, 'Every roll your players make shows up here as it happens. Your own rolls show here too, for you only, until you show one to the party.'));
+  else root.append(h('ol', { class: 'list feed', style: { listStyle: 'none', margin: 0, padding: 0 } }, feed.slice(0, 30).map(x => h('li', { class: 'li' + (x.gm ? ' gmroll' : '') },
+    h('span', { class: 'monogram', style: { width: '32px', height: '32px', fontSize: '14px' } }, x.gm ? 'GM' : initials(x.c || 'P')),
+    h('div', { class: 'grow' }, h('div', { class: 't', style: { fontSize: '14.5px' } }, x.c || 'Player'), h('div', { class: 's' }, `${x.l}, ${x.e}${x.a ? (x.a > 0 ? ', advantage' : ', disadvantage') : ''}`),
+      h('div', { class: 'tiny muted' }, rollTime(x.at), x.gm ? (x.sh ? ' · shown to the party' : ' · only you') : ''),
+      x.gm ? h('button', { class: 'chip', 'aria-pressed': x.sh ? 'true' : 'false', onclick: () => gmShareRoll(x.id, !x.sh) }, x.sh ? 'Hide from the party' : 'Show the party') : null),
+    h('div', { class: 'tot', style: { color: x.d === 20 ? 'var(--ember)' : x.d === 1 ? 'var(--faint)' : '' } }, String(x.t))))));
   return deskCols(root);
 }
 
@@ -8014,14 +8106,65 @@ function allyDeathCtl(encId, cbId, nm) {
     saveEnc(e); };
   return { ch, o: { set, nm } };
 }
+/* ---------- the GM's own rolls ----------
+   Kept in gm/rolls (only the GM reads it) and listed on the GM's campfire. One shown to the party goes into the GM's
+   rolls/<uid> log, which every phone already reads, under the name Game Master. */
+const GM_ROLLS_KEEP = 40, GM_ROLLS_SHOWN = 20;
+function gmRecordRoll(r) {
+  if (S.role !== 'gm') return;
+  const x = { id: nid(), l: r.label, t: r.total, e: r.expr, d: r.d20, k: r.kind, at: r.at, a: r.adv || 0, w: r.who || '' };
+  if (S.gmRollsShow) x.sh = true;
+  S.gmRolls = [x].concat(S.gmRolls || []).slice(0, GM_ROLLS_KEEP);
+  writeDoc('gm/rolls', { log: S.gmRolls, show: !!S.gmRollsShow });
+  if (x.sh) gmPublishRolls();
+}
+function gmPublishRolls() {
+  const log = (S.gmRolls || []).filter(x => x.sh).slice(0, GM_ROLLS_SHOWN).map(x => ({ l: x.w ? `${x.w}: ${x.l}` : x.l, t: x.t, e: x.e, d: x.d, k: x.k, at: x.at, a: x.a }));
+  writeDoc('rolls/' + ME.id, { log, c: 'Game Master' });
+}
+function gmShareRoll(id, on) {
+  S.gmRolls = (S.gmRolls || []).map(x => x.id === id ? Object.assign({}, x, { sh: !!on }) : x);
+  writeDoc('gm/rolls', { log: S.gmRolls, show: !!S.gmRollsShow }); gmPublishRolls();
+  toast(on ? 'Shown to the party' : 'Hidden from the party', 1800); refresh();
+}
+function gmShareRollAt(at) { const x = (S.gmRolls || []).find(y => y.at === at); if (x) gmShareRoll(x.id, true); }
+function gmShowRollsDefault(on) {
+  S.gmRollsShow = !!on; writeDoc('gm/rolls', { log: S.gmRolls || [], show: S.gmRollsShow });
+  toast(on ? 'Your rolls from now on show on the party’s campfire too. Hide any one from your list.' : 'Your rolls stay on your screen. Show any one from your list.', 3600); refresh();
+}
+/* ---------- a creature's Concentration ----------
+   c.conc is the spell, c.ckey the key that what the spell did to others carries (a status on a creature, a condition or an
+   effect on a character). It ends at 0 hit points or when the creature is Incapacitated; when its key goes (lost, ended,
+   replaced, or the creature removed), what the spell did ends everywhere. */
+const liveCkeys = () => new Set((S.encs || []).flatMap(x => (x.list || []).filter(c => c.k !== 'pc' && c.conc && c.ckey).map(c => c.ckey)));
+function stripKeyed(c, keys) {
+  const gone = (c.cby || []).filter(b => keys.includes(b.key)); if (!gone.length) return [];
+  c.cby = c.cby.filter(b => !keys.includes(b.key)); const still = new Set(c.cby.map(b => b.n)), drop = [...new Set(gone.map(b => b.n))].filter(n => !still.has(n));
+  c.cond = (c.cond || []).filter(n => !drop.includes(n)); return drop;
+}
+function endKeyedEffects(keys, e) {
+  const said = [], tell = (n, drop) => { if (drop.length) said.push(`${n} ${drop.map(x => ALL_CONDS.includes(x) ? 'is no longer ' + x : 'loses ' + x).join(' and ')}`); };
+  e.list.forEach(c => { if (c.k !== 'pc') tell(cbView(c).n, stripKeyed(c, keys)); });
+  (S.encs || []).filter(x => x._id !== e._id && x.list.some(c => (c.cby || []).some(b => keys.includes(b.key)))).forEach(x => { const y = clone(x); y.list.forEach(c => { if (c.k !== 'pc') tell(cbView(c).n, stripKeyed(c, keys)); }); saveEnc(y); });
+  Object.entries(S.chars || {}).forEach(([u, ch]) => {
+    const c = { cby: (ch.cby || []).slice(), cond: (ch.cond || []).slice() }, drop = stripKeyed(c, keys), fx = (ch.efx || []).filter(x => x.key && keys.includes(x.key));
+    if (!drop.length && !fx.length) return;
+    gmSetChar(u, Object.assign(drop.length ? { cby: c.cby, cond: c.cond } : {}, fx.length ? { efx: (ch.efx || []).filter(x => !fx.includes(x)) } : {}));
+    tell(ch.name || 'A character', drop.concat(fx.map(x => x.n)));
+  });
+  if (said.length) toast(`Concentration ended: ${said.join('; ')}.`, 4200);
+}
 function saveEnc(e) {
   e.upd = Date.now();
   const i = S.encs.findIndex(x => x._id === e._id);
+  e.list.forEach(c => { if (c.k === 'pc') return; if (c.conc && ((+c.hp || 0) <= 0 || (c.cond || []).some(n => INCAP_CONDS.includes(n)))) c.conc = ''; if (!c.conc && c.ckey) delete c.ckey; });
   /* a creature that drops to 0 hit points (a party member: that dies) has its linked tokens taken off the map */
   const old = i >= 0 ? S.encs[i] : null;
   const fell = (c, o) => c.k !== 'pc' && (c.ally ? !!(c.ds && c.ds.dead) && !(o.ally && o.ds && o.ds.dead) : cbView(c).hp <= 0 && (cbView(o).hp > 0 || o.ally));
   const died = old && old !== e ? e.list.filter(c => (o => o && fell(c, o))(old.list.find(x => x.id === c.id))) : [];
   if (i >= 0) S.encs[i] = e; else S.encs.push(e);
+  const live = liveCkeys(), ended = [...(S.ckeysLive || [])].filter(k => !live.has(k)); S.ckeysLive = live;
+  if (ended.length) endKeyedEffects(ended, e);
   const data = Object.assign({}, e); delete data._id;
   writeDoc(encPath(e._id), data);
   publishTurn(e, true);   // only when what players see changed: a creature's hidden numbers don't need a write to every phone
@@ -8045,9 +8188,14 @@ function newEncounter(name) {
   const e = { _id: nid(), name: name || 'Encounter ' + (S.encs.length + 1), round: 1, turn: null, list: [], created: Date.now() };
   saveEnc(e); return e;
 }
+/* what statuses and spells on a creature do to its AC: Slowed −2, Shield of Faith or Haste +2… */
+function cbAcAdj(cb) {
+  return (cb.cond || []).reduce((t, n) => t + (STATUSES[n] ? STATUSES[n].ac || 0 : ((typeof EFFECT_PRESETS !== 'undefined' && EFFECT_PRESETS.find(p => p.n === n)) || { mods: [] }).mods.filter(m => m.k === 'ac').reduce((a, m) => a + (+m.v || 0), 0)), 0);
+}
 function cbView(cb) {
   if (cb.k === 'pc') { const c = S.chars[cb.ref]; if (!c) return Object.assign({}, cb, { gone: true }); const d = D(c); return Object.assign({}, cb, { n: c.name || cb.n, hp: c.hp.cur, max: c.hp.max, tmp: c.hp.tmp || 0, ac: d.ac, dex: d.m.dex, initMod: d.init, cond: c.cond || [] }); }
-  return cb;
+  const adj = (cb.cond || []).length ? cbAcAdj(cb) : 0;
+  return adj ? Object.assign({}, cb, { ac: (+cb.ac || 0) + adj, acAdj: adj }) : cb;
 }
 function addMonstersTo(e, m, count, hpMode) {
   const same = e.list.filter(c => c.k === 'mon' && c.ref === m.i).length;
@@ -8283,7 +8431,7 @@ function openCombatant(encId, cbId) {
     const body = h('div');
     body.append(h('div', { class: 'vitals', style: { gridTemplateColumns: '1.6fr 1fr 1fr' } },
       h('button', { class: 'vital hp', onclick: () => openHP(v.n + ': hit points', getHP, setHP) }, h('div', { class: 'k' }, 'Hit points'), h('div', { class: 'v' }, String(v.hp), h('span', null, ' / ' + v.max)), v.tmp ? h('span', { class: 'tmp' }, '+' + v.tmp) : null, hpBar(v.hp, v.max)),
-      c.k === 'mon' ? h('button', { class: 'vital', 'aria-label': `Armour Class ${v.ac}, change`, onclick: async () => { const n = await askText('Armour Class', String(v.ac), { ok: 'Set' }); if (n != null && n !== '' && !isNaN(+n)) { c.ac = Math.max(0, Math.round(+n)); save(); } } }, h('div', { class: 'v' }, String(v.ac)), h('div', { class: 'k' }, 'AC')) : h('div', { class: 'vital' }, h('div', { class: 'v' }, String(v.ac)), h('div', { class: 'k' }, 'AC')),
+      c.k === 'mon' ? h('button', { class: 'vital', 'aria-label': `Armour Class ${v.ac}, change`, onclick: async () => { const n = await askText('Armour Class', String(v.ac), { ok: 'Set' }); if (n != null && n !== '' && !isNaN(+n)) { c.ac = Math.max(0, Math.round(+n) - (v.acAdj || 0)); save(); } } }, h('div', { class: 'v' }, String(v.ac)), h('div', { class: 'k' }, 'AC')) : h('div', { class: 'vital' }, h('div', { class: 'v' }, String(v.ac)), h('div', { class: 'k' }, 'AC')),
       h('button', { class: 'vital', onclick: async () => { const n = await askText('Initiative', v.init == null ? '' : String(v.init), { ok: 'Set' }); if (n != null && n !== '' && !isNaN(+n)) { c.init = +n; c.auto = false; save(); } } }, h('div', { class: 'v' }, v.init == null ? '–' : String(v.init)), h('div', { class: 'k' }, 'Initiative'))));
     if (c.k === 'mon' && c.ally && c.hp <= 0) { const ctl = allyDeathCtl(encId, cbId, v.n); body.append(deathPanel(ctl.ch, ctl.o, v.n)); }
     if ((c.marks || []).length) body.append(h('div', { class: 'panel mt' }, h('div', { class: 'lbl' }, 'Marked by'), c.marks.map(mk => h('div', { class: 'row nowrap', style: { marginTop: '6px' } }, h('div', { class: 'grow small' }, markText(mk)),
@@ -8291,7 +8439,7 @@ function openCombatant(encId, cbId) {
     body.append(h('div', { class: 'chips mt' }, (v.cond || []).map(n => h('button', { class: 'chip cond', onclick: () => showCondition(n, () => { if (c.k === 'pc') { const ch = S.chars[c.ref]; const nc = (ch.cond || []).filter(x => x !== n); S.chars[c.ref] = Object.assign({}, ch, { cond: nc }); writeDoc('characters/' + c.ref, { cond: nc }, 'update'); syncParty(c.ref); refresh(); } else { c.cond = c.cond.filter(x => x !== n); save(); } }) }, n)),
       c.k === 'mon' ? h('button', { class: 'chip', 'aria-pressed': c.ally ? 'true' : 'false', title: 'A party member makes death saving throws at 0 hit points instead of dying', onclick: () => setAlly(c, !c.ally, save, v.n) }, c.ally ? 'Party member' : 'Make a party member') : null,
       e.secret && c.k !== 'pc' && !c.ally ? h('button', { class: 'chip ico', 'aria-pressed': c.shown ? 'true' : 'false', onclick: () => { c.shown = !c.shown; save(); } }, icon(c.shown ? 'eye' : 'eye-off'), c.shown ? 'Shown to players' : 'Hidden from players') : null,
-      c.k === 'mon' ? h('button', { class: 'chip' + (c.conc ? ' cond' : ''), onclick: async () => { const n = await askText('Concentrating on which spell?', c.conc || '', { placeholder: 'e.g. Hold Person (leave empty for none)', ok: 'Set' }); if (n != null) { c.conc = n.trim(); save(); } } }, c.conc ? `Concentrating: ${c.conc}` : 'Concentration…') : null,
+      c.k === 'mon' ? h('button', { class: 'chip' + (c.conc ? ' cond' : ''), onclick: async () => { const n = await askText('Concentrating on which spell?', c.conc || '', { placeholder: 'e.g. Hold Person (leave empty for none)', ok: 'Set' }); if (n != null) { if (n.trim() !== c.conc) delete c.ckey; c.conc = n.trim(); save(); } } }, c.conc ? `Concentrating: ${c.conc}` : 'Concentration…') : null,
       h('button', { class: 'chip', onclick: () => pickConditions(v.cond || [], nc => { if (c.k === 'pc') { S.chars[c.ref] = Object.assign({}, S.chars[c.ref], { cond: nc }); writeDoc('characters/' + c.ref, { cond: nc }, 'update'); syncParty(c.ref); refresh(); } else { c.cond = nc; save(); } }) }, 'Conditions')));
     body.append(h('div', { class: 'row mt' },
       h('button', { class: 'btn sm', disabled: idx === 0, onclick: () => { e.list.splice(idx - 1, 0, e.list.splice(idx, 1)[0]); save(); } }, icon('up'), 'Move up'),
@@ -9587,7 +9735,7 @@ async function gmRemovePlayer(uid) {
 }
 async function campaignPaths() {
   const uids = new Set([...Object.keys(S.chars), ...Object.keys(S.threads), ...Object.keys(S.rolls)]);
-  let paths = ['campaign/info', 'gm/bestiary', 'gm/packs', 'gm/notes', 'gm/items'];
+  let paths = ['campaign/info', 'gm/bestiary', 'gm/packs', 'gm/notes', 'gm/items', 'gm/rolls'];
   for (const c of ['campaign', 'library', 'live', 'livedata', 'combat', 'loot', 'push', 'party', 'ptok', 'initres', 'insp', 'handouts', 'pubimg', 'gm/meta/encounters', 'gm/meta/maps', 'gm/meta/mapdata', 'gm/meta/handouts', 'gm/meta/custom', 'gm/img/x']) paths = paths.concat(Object.keys(await readCol(c)));
   if (CAP.cloud) { try { const m = await DB.collection('members').get(); m.docs.forEach(d => uids.add(d.id)); } catch (e) { } }
   for (const u of uids) paths = paths.concat(await playerPaths(u));
@@ -11294,7 +11442,7 @@ function saveWaitCard() {
 function openAreaDamage(encId) {
   openSheet('Area damage', rec => {
     const e0 = getEnc(encId); if (!e0) return h('p', { class: 'muted' }, 'Encounter not found.');
-    const st = rec.state; if (!st.init) { st.init = true; st.amt = ''; st.type = ''; st.more = null; st.sel = new Set(); st.saved = new Set(); st.none = false; }
+    const st = rec.state; if (!st.init) { st.init = true; st.amt = ''; st.type = ''; st.more = null; st.sel = new Set(); st.saved = new Set(); st.none = false; st.svk = 'dex'; st.dc = ''; st.rolls = {}; }
     const rows = e0.list.map(c => ({ c, v: cbView(c) })).filter(x => !x.v.gone && !cbOut(x.c));
     /* up to two damage types, each against each combatant's own resistances and immunities */
     const parts = [{ type: st.type, amount: Math.max(0, parseNum(st.amt) || 0) }].concat(st.more ? [{ type: st.more.type, amount: Math.max(0, parseNum(st.more.amt) || 0) }] : []).filter(p => p.amount > 0);
@@ -11320,12 +11468,19 @@ function openAreaDamage(encId) {
           h('div', { class: 'grow' }, typeSel(st.more.type, v => st.more.type = v)), h('button', { class: 'icon-btn', 'aria-label': 'Remove the second damage type', onclick: () => { st.more = null; fillSheet(rec); } }, icon('close'))))
         : h('button', { class: 'btn sm ghost mt', onclick: () => { st.more = { amt: '', type: '' }; fillSheet(rec); } }, icon('plus'), 'Another damage type'),
       h('div', { class: 'row mt' }, h('span', { class: 'small muted grow' }, 'A successful save means'), h('div', { class: 'seg', style: { flex: 'none' } }, [[false, 'Half'], [true, 'None']].map(([v, l]) => h('button', { 'aria-pressed': st.none === v ? 'true' : 'false', onclick: () => { st.none = v; fillSheet(rec); } }, l)))),
+      /* roll the creatures' saves here: each result sets Saved (a Paralyzed or Stunned creature fails Strength and Dexterity saves) */
+      (() => { const dc = parseNum(st.dc), mons = rows.filter(x => st.sel.has(x.c.id) && x.c.k !== 'pc');
+        return h('div', { class: 'row mt areasave', style: { gap: '8px' } }, h('select', { class: 'in', style: { flex: '1 1 140px' }, 'aria-label': 'Saving throw', onchange: ev => { st.svk = ev.target.value; st.rolls = {}; fillSheet(rec); } }, ABIL.map(k => h('option', { value: k, selected: st.svk === k ? true : null }, ABN[k] + ' save'))),
+          h('label', { class: 'tiny muted savelab' }, 'DC', h('input', { class: 'in num areadc', inputmode: 'numeric', value: st.dc, 'aria-label': 'Save DC', oninput: ev => { st.dc = ev.target.value.replace(/[^0-9]/g, ''); ev.target.value = st.dc; refocus('.areadc', ev); } })),
+          h('button', { class: 'btn sm', disabled: mons.length && dc ? null : true, title: dc ? '' : 'Enter the DC first', onclick: () => { mons.forEach(({ c }) => { const why = (st.svk === 'str' || st.svk === 'dex') && (c.cond || []).find(n => SAVE_AUTOFAIL.includes(n)), d20 = why ? 0 : rnd(20), t = why ? 0 : d20 + cbSaveMod(c, st.svk);
+            st.rolls[c.id] = { t, d20, auto: why || '' }; if (!why && t >= dc) st.saved.add(c.id); else st.saved.delete(c.id); }); fillSheet(rec); } }, icon('d20'), mons.length ? `Roll ${mons.length === 1 ? 'the' : mons.length} save${mons.length === 1 ? '' : 's'}` : 'Roll saves')); })(),
       h('div', { class: 'row mt' }, h('div', { class: 'lbl grow' }, 'Who is hit'), h('button', { class: 'btn sm ghost', onclick: () => { rows.forEach(x => { if (x.c.k === 'mon' && !x.c.ally) st.sel.add(x.c.id); }); fillSheet(rec); } }, 'All creatures'), h('button', { class: 'btn sm ghost', onclick: () => { st.sel.clear(); st.saved.clear(); fillSheet(rec); } }, 'Clear')),
       h('div', { class: 'list mt' }, rows.map(({ c, v }) => { const on = st.sel.has(c.id);
         return h('div', { class: 'li arearow' + (on ? ' on' : ''), style: { cursor: 'default' } },
           h('label', { class: 'grow', style: { display: 'flex', gap: '12px', alignItems: 'center', cursor: 'pointer', minWidth: 0 } }, h('input', { type: 'checkbox', checked: on, 'aria-label': v.n, onchange: ev => { if (ev.target.checked) st.sel.add(c.id); else { st.sel.delete(c.id); st.saved.delete(c.id); } fillSheet(rec); } }),
             h('div', { style: { minWidth: 0 } }, h('div', { class: 't' }, v.n), h('div', { class: 's' }, `HP ${v.hp}/${v.max}` + (on && amt ? ` → ${Math.max(0, v.hp - Math.max(0, taken(c.id) - (v.tmp || 0)))}` : '')),
-              amt && parts.some(p => p.type) && defNote(tdOf(c).lines) ? h('div', { class: 'tiny dmgsplit def' }, typedText(tdOf(c).lines)) : null)),
+              amt && parts.some(p => p.type) && defNote(tdOf(c).lines) ? h('div', { class: 'tiny dmgsplit def' }, typedText(tdOf(c).lines)) : null,
+              on && st.rolls[c.id] ? (r => h('div', { class: 'tiny savel ' + (st.saved.has(c.id) ? 'ok' : 'bad') }, r.auto ? `${ABN[st.svk]} save: fails, ${r.auto.toLowerCase()}` : `${ABN[st.svk]} save ${r.t} (d20 ${r.d20})`))(st.rolls[c.id]) : null)),
           on ? h('button', { class: 'chip', 'aria-pressed': st.saved.has(c.id) ? 'true' : 'false', onclick: () => { st.saved.has(c.id) ? st.saved.delete(c.id) : st.saved.add(c.id); fillSheet(rec); } }, 'Saved') : null); })));
   });
 }
@@ -11333,7 +11488,7 @@ function openAreaDamage(encId) {
 /* ---------- Concentration: a reminder to save when you take damage ---------- */
 function endConcentration(why) {
   const c = S.char; if (!c) return; const efx = c.efx || [], on = efx.filter(e => e.conc); if (!on.length) return;
-  on.forEach(endSharedEffect); setChar({ efx: efx.filter(e => !e.conc) });
+  setChar({ efx: efxAfterConc(efx) });
   toast(`${why} ${on.map(e => e.n.replace(/^Concentrating on /, '')).join(', ')} ends.`, 4200);
 }
 function concentrationCheck(dmg) {
@@ -11603,7 +11758,8 @@ function expireEffects() {
   const efx = c.efx || [], done = efx.filter(e => e.ends && roundsLeft(e.ends, t) === 0);
   if (!done.length) return;
   done.forEach(e => { if (e.targets || e.mark || (e.conc && e.sp)) endSharedEffect(e); });
-  setChar({ efx: efx.filter(e => !done.includes(e)) });
+  const keys = new Set(done.filter(e => e.conc && e.key).map(e => e.key));
+  setChar({ efx: efx.filter(e => !done.includes(e) && !(e.key && keys.has(e.key))) });
   const held = done.filter(e => e.ready), rest = done.filter(e => !e.ready);
   if (held.length) toast(`${held.map(e => e.ready.n).join(', ')} fizzled: the trigger didn’t come before your turn.`, 4200);
   if (rest.length) toast(`${rest.map(e => e.n.replace(/^Concentrating on /, '')).join(', ')} ${rest.length === 1 ? 'has' : 'have'} ended: time’s up.`, 3600);
@@ -11699,7 +11855,8 @@ let lastTarget = null, lastDmgTargets = [];
 /* the targets on a roll card: a short scrolling list, so a big fight doesn't fill the screen, grouped (creatures, your side),
    with All, OK and Skip underneath. One tap picks for an attack; damage can go to several, then OK */
 /* ---------- saving throws against damage: the caster picks the save, each target rolls it, the GM's card halves it ---------- */
-const spellOfRoll = (o, label) => (o && o.spell && SPL.find(s => s.n === o.spell)) || (label ? SPL.find(s => String(label).startsWith(s.n + ' (')) : null) || null;
+/* the spell a damage roll came from: named on it, or the start of its label ("Fireball (level 3): damage", "Sacred Flame: damage") */
+const spellOfRoll = (o, label) => (o && o.spell && SPL.find(s => s.n === o.spell)) || (label ? SPL.find(s => String(label).startsWith(s.n + ' (') || String(label).startsWith(s.n + ':')) : null) || null;
 const saveHalves = sp => !sp || /half as much damage|half damage/i.test(sp.d || '');
 const cleanSave = v => v && ABIL.includes(v.k) ? { k: v.k, dc: v.dc != null && v.dc !== '' && isFinite(+v.dc) ? clamp(Math.round(+v.dc), 1, 40) : null, half: !!v.half } : null;
 const hasEvasion = ch => { try { return !!ch && featuresOf(ch).some(f => /^Evasion$/i.test(f.n)); } catch (e) { return false; } };
@@ -11889,6 +12046,8 @@ function processAttacks() {
       ts.slice(0, 20).forEach((x, i) => { const id = ts.length > 1 ? d.id + ':' + i : d.id; if (ts.length > 1) { if (seen.has(id)) return; seen.add(id); }
         const mine = extra.filter(y => y && y.t === x.t).map(y => cleanP({ type: y.type, amount: y.amount, w: y.label || 'Extra' }));
         (S.dmgPending = S.dmgPending || []).push(Object.assign({ uid, enc: e0._id }, d, { id, gid: d.id, t: x.t, tn: x.tn, bparts, parts: bparts.concat(mine), save: cleanSave(d.save) })); });
+      const sv = cleanSave(d.save), nMon = sv ? ts.slice(0, 20).filter(x => (c => c && c.k !== 'pc')(e0.list.find(y => y.id === x.t))).length : 0;
+      if (nMon) toast(`${pcName(uid)}: ${String(d.label || 'a spell').replace(/:.*$/, '')}. Roll ${nMon === 1 ? 'a' : nMon} ${ABN[sv.k]} save${nMon === 1 ? '' : 's'} on the damage card.`, 4200);
       extra.forEach((x, i) => { if (!x || tids.includes(x.t)) return; const id = d.id + ':x' + i; if (seen.has(id)) return; seen.add(id); const p = cleanP({ type: x.type, amount: x.amount, w: x.label || 'Extra' }); (S.dmgPending = S.dmgPending || []).push(Object.assign({ uid, enc: e0._id }, d, { id, gid: d.id, t: x.t, tn: x.tn, bparts, parts: [p], save: null })); });
     }
   });
@@ -11998,15 +12157,16 @@ function damageCard(grp) {
         r.pick === 'none' ? null : h('div', { class: 'tiny dmgsplit' + (td.lines.some(l => l.f !== 1) ? ' def' : '') }, typedText(td.lines) + (r.pick === 'half' ? ', halved by the save' : ''))),
       h('div', { class: 'seg mini', role: 'group', 'aria-label': 'Damage to ' + r.v.n }, [['full', String(r.full.total)], ['half', 'Half ' + r.half.total], ['none', 'None']].map(([k, l]) => h('button', { 'aria-pressed': r.pick === k ? 'true' : 'false', onclick: () => { r.pick = k; drawDamagePrompts(); } }, l))),
       conds.length ? h('div', { class: 'chips condrow' }, condToggles(r.d.id, conds, r.pick === 'full')) : null); })),
-    h('div', { class: 'acts' }, toRoll.length > 1 ? h('button', { class: 'btn sm', onclick: () => { toRoll.forEach(r => rollCbSave(r.d, r.c)); drawDamagePrompts(); } }, `Roll ${toRoll.length} creature saves`) : null,
-      waiting ? h('button', { class: 'btn sm primary', disabled: true, title: 'Choose Full, Half or None to apply without waiting' }, `Waiting for ${waiting} save${waiting === 1 ? '' : 's'}`)
+    h('div', { class: 'acts' },
+      toRoll.length ? h('button', { class: 'btn sm primary', onclick: () => { toRoll.forEach(r => rollCbSave(r.d, r.c)); drawDamagePrompts(); } }, icon('d20'), `Roll ${toRoll.length === 1 ? 'the' : toRoll.length} ${ABN[d0.save.k]} save${toRoll.length === 1 ? '' : 's'}`)
+      : waiting ? h('button', { class: 'btn sm primary', disabled: true, title: 'Choose Full, Half or None to apply without waiting' }, `Waiting for ${waiting} save${waiting === 1 ? '' : 's'}`)
         : h('button', { class: 'btn sm primary', onclick: () => finish(true) }, live.length === 1 ? `Apply ${amountOf(live[0]) == null ? 'nothing' : amountOf(live[0])}` : `Apply (${total} in all)`), h('button', { class: 'btn sm ghost', onclick: () => finish(false) }, 'Ignore'))));
 }
 
 /* ---------- spells that put a condition on their target ---------- */
 const CONDITIONS_HARM = ['Blinded', 'Charmed', 'Deafened', 'Frightened', 'Grappled', 'Incapacitated', 'Paralyzed', 'Petrified', 'Poisoned', 'Prone', 'Restrained', 'Stunned', 'Unconscious'];
 const COND_SKIP = ['Awaken', 'Astral Projection', 'Sequester', 'Meld into Stone', 'Wind Walk', 'Find Steed', 'Power Word Heal', 'Gaseous Form', 'Demiplane', 'Freedom of Movement', 'Protection from Poison', 'Heroism', 'Mind Blank'];
-const SPELL_CONDS = {};
+const SPELL_CONDS = Object.assign({}, STATUS_SPELLS);
 function spellConds(sp) {
   if (!sp) return []; if (SPELL_CONDS[sp.n]) return SPELL_CONDS[sp.n];
   const out = []; if (!COND_SKIP.includes(sp.n)) { const rx = new RegExp('(.{0,40})\\bthe (' + CONDITIONS_HARM.join('|') + ') condition', 'g'); let m; const d = String(sp.d || '');
@@ -12021,8 +12181,10 @@ function openCondTargets(sp, ctx = {}) {
   const all = t.list.filter(c => c.pc !== ME.id && !c.hid);
   openSheet(`${sp.n}: who is it on?`, rec => {
     const st = rec.state; if (!st.sel) { st.sel = new Set(); st.c = new Set(conds); }
-    add(rec.foot, [h('button', { class: 'btn primary', disabled: st.sel.size && st.c.size ? null : true, onclick: () => {
+    add(rec.foot, [h('button', { class: 'btn primary', disabled: st.sel.size && st.c.size ? null : true, onclick: async () => {
       const ts = all.filter(c => st.sel.has(c.id)).map(c => ({ t: c.id, tn: c.n }));
+      /* cast without a slot here (the Put … on button): it still takes your Concentration */
+      if (sp.cc && !concKeyFor(sp.n)) { if (!(await okToConcentrate(sp))) return; startConcentration(sp, +sp.l || 0); }
       writeDoc('initres/' + ME.id, { cond: { id: nid(), ts, c: [...st.c], src: sp.n, dc: ctx.dc != null ? +ctx.dc : null, save: spellSave(sp), ckey: concKeyFor(sp.n), at: Date.now() } }, 'update');
       closeSheet(rec); toast(`Sent to the Game Master: ${sp.n} on ${ts.map(x => x.tn).join(', ')}.`, 3200);
     } }, st.sel.size ? `Send to the Game Master (${st.sel.size})` : 'Pick who it’s on')]);
@@ -12032,12 +12194,33 @@ function openCondTargets(sp, ctx = {}) {
       h('div', { class: 'list' }, all.map(c => h('label', { class: 'li' }, h('input', { type: 'checkbox', checked: st.sel.has(c.id), onchange: e => { e.target.checked ? st.sel.add(c.id) : st.sel.delete(c.id); fillSheet(rec); } }), h('div', { class: 'grow' }, h('div', { class: 't' }, c.n), h('div', { class: 's' }, c.pc ? 'Player character' : 'Creature'))))));
   });
 }
+/* the GM casts a condition spell for a creature: pick who it's on, then the same card as a player's spell (saves, Apply).
+   If the creature concentrates on it, the conditions end when its Concentration does */
+async function openGmCondTargets(sp, ctx = {}) {
+  const e0 = gmTargetEnc(); if (!e0) { toast('Open or start a fight first.', 2600); return; }
+  const conds = spellConds(sp); if (!conds.length) return;
+  const caster = sp.cc ? gmCaster(ctx.who) : null; if (caster && !(await okCasterConc(caster, sp))) return;
+  const all = e0.list.filter(c => !caster || c.id !== caster.c.id);
+  openSheet(`${sp.n}: who is it on?`, rec => {
+    const st = rec.state; if (!st.sel) { st.sel = new Set(); st.c = new Set(conds); }
+    add(rec.foot, [h('button', { class: 'btn primary', disabled: st.sel.size && st.c.size ? null : true, onclick: () => {
+      const ts = all.filter(c => st.sel.has(c.id)).map(c => ({ t: c.id, tn: cbView(c).n }));
+      const ckey = caster ? setCbConc(caster, sp.n) : null;
+      (S.condPending = S.condPending || []).push({ id: nid(), uid: 'gm', by: ctx.who || 'Game Master', enc: e0._id, ts, c: [...st.c], src: sp.n, dc: ctx.dc != null ? +ctx.dc : null, save: spellSave(sp), ckey });
+      closeSheet(rec); drawDamagePrompts();
+    } }, st.sel.size ? `Cast on ${st.sel.size}` : 'Pick who it’s on')]);
+    return h('div', null,
+      h('p', { class: 'small muted', style: { marginTop: 0 } }, `${spellSave(sp) ? `They make a ${ABN[spellSave(sp)]} saving throw${ctx.dc != null ? ' against DC ' + ctx.dc : ''}: roll for each on the card that comes next. ` : ''}${caster ? `It ends when ${caster.n}’s Concentration does.` : sp.cc ? 'It needs its caster’s Concentration.' : ''}`),
+      conds.length > 1 ? h('div', { class: 'chips', style: { marginBottom: '10px' } }, conds.map(n => h('button', { class: 'chip', 'aria-pressed': st.c.has(n) ? 'true' : 'false', onclick: () => { st.c.has(n) ? st.c.delete(n) : st.c.add(n); fillSheet(rec); } }, n))) : h('p', { style: { margin: '0 0 10px', fontWeight: 800 } }, conds[0]),
+      h('div', { class: 'list' }, all.map(c => { const v = cbView(c); return h('label', { class: 'li' }, h('input', { type: 'checkbox', checked: st.sel.has(c.id), onchange: e => { e.target.checked ? st.sel.add(c.id) : st.sel.delete(c.id); fillSheet(rec); } }), h('div', { class: 'grow' }, h('div', { class: 't' }, v.n), h('div', { class: 's' }, c.k === 'pc' ? 'Player character' : `HP ${v.hp}/${v.max}`))); })));
+  });
+}
 function processCondRequests() {
   if (S.role !== 'gm') return; const e0 = runningEnc(); if (!e0) { drawDamagePrompts(); return; }
   const done = dmgDoneSet(), have = new Set((S.condPending || []).map(x => x.id));
   Object.entries(S.initres || {}).forEach(([uid, r]) => {
     const x = r && r.cond; if (!x || !x.id || done.has(x.id) || have.has(x.id) || Date.now() - (x.at || 0) > QUEUE_HOURS * 3600 * 1000) return;
-    const c = (Array.isArray(x.c) ? x.c : []).filter(n => CONDITIONS_HARM.includes(n)).slice(0, 4), ts = (Array.isArray(x.ts) ? x.ts : []).slice(0, 20);
+    const c = (Array.isArray(x.c) ? x.c : []).filter(n => CONDITIONS_HARM.includes(n) || STATUSES[n]).slice(0, 4), ts = (Array.isArray(x.ts) ? x.ts : []).slice(0, 20);
     if (!c.length || !ts.length) return;
     (S.condPending = S.condPending || []).push({ id: x.id, uid, enc: e0._id, ts, c, src: String(x.src || 'A spell').slice(0, 40), dc: x.dc != null ? +x.dc : null, save: ABIL.includes(x.save) ? x.save : null, ckey: x.ckey || null });
   });
@@ -12045,7 +12228,7 @@ function processCondRequests() {
   drawDamagePrompts();
 }
 const monSaveMod = (m, k) => { if (!m) return 0; if (m.sv && m.sv[k] != null) return +m.sv[k]; const i = ABIL.indexOf(k); return mod((m.ab || [])[i] || 10); };
-function cbSaveMod(c, k) { if (c.k === 'pc') { const ch = S.chars[c.ref]; return ch ? D(ch).save(k) : 0; } return monSaveMod(getMon(c.ref), k); }
+function cbSaveMod(c, k) { if (c.k === 'pc') { const ch = S.chars[c.ref]; return ch ? D(ch).save(k) : 0; } return monSaveMod(getMon(c.ref), k) + (c.cond || []).reduce((t, n) => t + (STATUSES[n] && k === 'dex' ? STATUSES[n].dex || 0 : 0), 0); }
 function condCard(x) {
   const e0 = getEnc(x.enc); if (!e0) return null;
   const rows = x.ts.map(tt => ({ tt, c: e0.list.find(c => c.id === tt.t) })).filter(r => r.c);
@@ -12058,7 +12241,7 @@ function condCard(x) {
   };
   if (!rows.length) { setTimeout(() => finish(false)); return null; }
   return h('div', { class: 'stackcard condq', role: 'group', 'aria-label': 'Condition to approve' }, h('div', { class: 'grow' },
-    h('div', { class: 't' }, `${pcName(x.uid)}: ${x.src}`),
+    h('div', { class: 't' }, `${x.uid === 'gm' ? x.by : pcName(x.uid)}: ${x.src}`),
     h('div', { class: 's small' }, `${x.c.join(' and ')}${x.save ? ` on a failed ${ABN[x.save]} save${x.dc != null ? ' (DC ' + x.dc + ')' : ''}` : ''}.`),
     h('div', { class: 'dmgrows' }, rows.map(r => { const v = cbView(r.c), id = x.id + ':' + r.c.id, ui = dmgUi(id), sm = x.save ? cbSaveMod(r.c, x.save) : null;
       return h('div', { class: 'dmgrow wrap' }, h('div', { class: 'grow', style: { minWidth: 0 } }, h('b', null, v.n), ui.roll != null ? h('div', { class: 'tiny ' + (ui.saved ? 'muted' : 'dmgsplit def') }, `Rolled ${ui.roll}${x.dc != null ? (ui.saved ? ': saved' : ': failed') : ''}`) : null),
@@ -12128,7 +12311,7 @@ function openReadySpell(sp, ctx) {
       const c = S.char, conc = (c.efx || []).find(e => e.conc);
       if (conc && !(await confirmSheet('Stop concentrating on ' + conc.n.replace(/^Concentrating on /, '') + '?', 'Holding a readied spell takes your Concentration, so the spell you’re concentrating on now ends.', 'Ready it', false))) return;
       if (+sp.l > 0) cast.spend(st.l);
-      const now = S.char, efx = (now.efx || []).filter(e => { if (e.conc) { endSharedEffect(e); return false; } return true; });
+      const now = S.char, efx = efxAfterConc(now.efx || []);
       const eff = { id: nid(), at: Date.now(), n: 'Readied: ' + sp.n, conc: true, mods: [], ready: { i: sp.i, n: sp.n, l: +st.l || 0, trig: trig.slice(0, 200), atk: ctx.atk, dc: ctx.dc, mod: ctx.mod, cl: ctx.charLevel } };
       const en = effectEnds(ME.id, 'until the start of your next turn'); if (en) eff.ends = en;
       const t = liveTurn(), patch = { efx: efx.concat([eff]) };
@@ -12158,7 +12341,7 @@ function releaseReadied(id, why) {
   if (sp.at && r.atk != null) doRoll('1d20' + (r.atk >= 0 ? '+' : '') + r.atk, { label: sp.n + ': spell attack', who: c.name, kind: 'atk', snd: 'spell' });
   else if (typeof spellTargetable === 'function' && spellTargetable(sp)) { castOnTargets(sp, L, ctx); return; }
   else { const sc = dndScale(sp), dps = spellDmgParts(sp, sc, L, r.mod); if (dps.length) { pickDamage(`${sp.n} damage`, dps, { label: `${sp.n} (level ${L}): damage`, who: c.name, kind: 'dmg', noCrit: !sp.at, snd: 'spell', spell: sp.n }); }
-    else if (+sp.l === 0 && cantripDice(sp, 1)) { const dd = cantripDice(sp, r.cl || 1); doRoll(dd, { label: sp.n + ': damage', who: c.name, kind: 'dmg', noCrit: !sp.at, snd: 'spell', dtype: sp.dt || '' }); } }
+    else if (+sp.l === 0 && cantripDice(sp, 1)) { const dd = cantripDice(sp, r.cl || 1); doRoll(dd, { label: sp.n + ': damage', who: c.name, kind: 'dmg', noCrit: !sp.at, snd: 'spell', spell: sp.n, dtype: sp.dt || '' }); } }
   setTimeout(() => openSpell(sp, ctx), 500);
 }
 function letReadiedGo(id) {
@@ -12237,7 +12420,7 @@ function castMark(name, L, ctx) {
   pickMarkTarget(name, async m => {
     const c = S.char, conc = (c.efx || []).find(e => e.conc);
     if (conc && !(await confirmSheet('Replace ' + conc.n.replace(/^Concentrating on /, '') + '?', `You’re concentrating on ${conc.n.replace(/^Concentrating on /, '')}. ${name} ends it.`, 'Replace', false))) return;
-    const now = S.char, keep = (now.efx || []).filter(e => { if (e.conc) { endSharedEffect(e); return false; } return true; });
+    const now = S.char, keep = efxAfterConc(now.efx || []);
     const mark = Object.assign({ id: nid(), n: name }, m), ends = effectEnds(ME.id, preset.dur || spellDur(name));
     const eff = Object.assign({ id: nid(), at: Date.now(), n: `${name}: ${m.tn}`, conc: true, mods: markMods(name, preset, m.tn, m.ab), dur: preset.dur || '', mark }, ends ? { ends } : {});
     setChar({ efx: keep.concat([eff]) }); if (m.t) sendMark(mark);
@@ -12281,11 +12464,12 @@ async function okToConcentrate(sp) {
   const cur = (c.efx || []).find(e => e.conc); if (!cur) return true;
   return confirmSheet(`Stop concentrating on ${cur.n.replace(/^Concentrating on /, '')}?`, `${sp.n} needs your Concentration, so the spell you’re concentrating on now ends.`, `Cast ${sp.n}`, false);
 }
-function startConcentration(sp, L) {
+/* o.targets: the others it's on (they lose it when it ends); o.self: its effect on you, which becomes the Concentration entry */
+function startConcentration(sp, L, o = {}) {
   const c = S.char; if (!c || S.role !== 'player') return null;
-  const efx = (c.efx || []).filter(e => { if (e.conc) { endSharedEffect(e); return false; } return true; });
+  const efx = efxAfterConc(c.efx || []);
   const en = effectEnds(ME.id, sp.du), t = liveTurn();
-  const eff = Object.assign({ id: nid(), key: nid(), at: Date.now(), n: 'Concentrating on ' + sp.n, conc: true, mods: [], sp: sp.n }, en ? { ends: en } : {},
+  const eff = Object.assign({ n: 'Concentrating on ' + sp.n, mods: [] }, o.self || {}, { id: nid(), key: nid(), at: Date.now(), conc: true, sp: sp.n }, (o.targets || []).length ? { targets: o.targets } : {}, en ? { ends: en } : {},
     REPEAT_SPELLS[sp.n] ? { rep: { n: sp.n, L, used: t ? `${t.enc}:${t.round}` : '' } } : {});
   setChar({ efx: efx.concat([eff]) });
   return eff;
